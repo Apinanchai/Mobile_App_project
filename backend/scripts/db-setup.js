@@ -1,0 +1,49 @@
+/**
+ * Creates the database (if needed), then runs schema.sql and seed.sql.
+ * WARNING: drops and recreates all Dorm Kitchen tables.
+ *
+ *   npm run db:setup            -> schema + seed
+ *   npm run db:setup -- --no-seed -> schema only
+ */
+const fs = require('fs');
+const path = require('path');
+const mysql = require('mysql2/promise');
+require('dotenv').config({ quiet: true });
+
+async function setupDatabase({ database, seed = true, quiet = false } = {}) {
+  const dbName = database || process.env.DB_NAME || 'dorm_kitchen';
+  if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error(`Invalid DB name: ${dbName}`);
+
+  const conn = await mysql.createConnection({
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT) || 3306,
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || '',
+    multipleStatements: true,
+    charset: 'utf8mb4',
+  });
+
+  try {
+    await conn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+    await conn.query(`USE \`${dbName}\``);
+
+    const dir = path.join(__dirname, '..', 'database');
+    await conn.query(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8'));
+    if (seed) await conn.query(fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8'));
+
+    if (!quiet) console.log(`✔ Database "${dbName}" ready${seed ? ' (with sample data)' : ''}`);
+  } finally {
+    await conn.end();
+  }
+}
+
+if (require.main === module) {
+  setupDatabase({ seed: !process.argv.includes('--no-seed') }).catch((err) => {
+    console.error('✖ DB setup failed:', err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { setupDatabase };
