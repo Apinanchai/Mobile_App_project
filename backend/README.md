@@ -20,11 +20,15 @@ npm run dev                 # http://localhost:3000/api
 
 บัญชีตัวอย่าง (รหัสผ่านทุกบัญชี `Password123`)
 
-| username | role | หมายเหตุ |
-|---|---|---|
-| aom, kant | admin | |
-| ploy | user | เจ้าของ 3 สูตร, บันทึกไว้ 3 สูตร |
-| mint, nat, beam | user | |
+| username | role | email | หมายเหตุ |
+|---|---|---|---|
+| Admin | admin | admin@lamduan.mfu.ac.th | admin คนเดียวในระบบ |
+| chanan | user | chanan@lamduan.mfu.ac.th | เจ้าของ 3 สูตร, บันทึกไว้ 3 สูตร |
+| meepooh | user | meepooh@lamduan.mfu.ac.th | เจ้าของ 2 สูตร |
+| not | user | not@lamduan.mfu.ac.th | เจ้าของ 1 สูตร |
+| flim, benz, pattie | user | …@lamduan.mfu.ac.th | ยังไม่มีสูตร |
+
+(username ไม่สนตัวพิมพ์เล็ก/ใหญ่ — `Admin` กับ `admin` ล็อกอินได้เหมือนกัน)
 
 > ถ้าใช้ phpMyAdmin: สร้าง DB `dorm_kitchen` (utf8mb4_unicode_ci) แล้ว import `database/schema.sql` ตามด้วย `database/seed.sql`
 
@@ -64,7 +68,7 @@ postman/        Postman collection
 ผิดพลาด — แอปควรเช็ก `code`, ส่วน `message` เป็นภาษาไทยแสดงได้เลย, `details` บอกว่าช่องไหนผิด
 ```json
 { "error": { "code": "VALIDATION_ERROR", "message": "กรุณาตรวจสอบข้อมูลที่กรอก",
-             "details": { "email": "กรุณากรอกอีเมลให้ครบ เช่น ploy@example.com" } } }
+             "details": { "email": "กรุณากรอกอีเมลให้ครบ เช่น chanan@lamduan.mfu.ac.th" } } }
 ```
 
 | HTTP | code | เมื่อไหร่ |
@@ -147,7 +151,7 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
   "cookTimeMin": 10, "costBaht": 35, "servings": 1,
   "category": { "id": 1, "code": "rice", "name": "จานข้าว" },
   "equipment": [ { "id": 1, "code": "microwave", "name": "ไมโครเวฟ" } ],
-  "author": { "id": 3, "username": "ploy", "displayName": "พลอย", "avatarUrl": null },
+  "author": { "id": 2, "username": "chanan", "displayName": "Chanan", "avatarUrl": null },
   "isOwner": true, "isFavorite": false,
   "createdAt": "2026-10-30T05:00:00.000Z", "updatedAt": "...",
   "otherEquipment": "ชามทนความร้อน, ส้อม", "tip": "...",

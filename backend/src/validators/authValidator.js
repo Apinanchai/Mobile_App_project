@@ -18,7 +18,7 @@ function validateRegister(body) {
     })
     .string('email', {
       required: true, max: 255, label: 'อีเมล',
-      pattern: EMAIL_RE, patternMsg: 'กรุณากรอกอีเมลให้ครบ เช่น ploy@example.com',
+      pattern: EMAIL_RE, patternMsg: 'กรุณากรอกอีเมลให้ครบ เช่น chanan@lamduan.mfu.ac.th',
     })
     .string('displayName', { required: true, min: 1, max: 50, label: 'ชื่อที่แสดง' })
     .string('password', {

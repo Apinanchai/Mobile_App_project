@@ -17,26 +17,28 @@ INSERT INTO equipment (id, code, name) VALUES
 
 SET @pw = '$argon2id$v=19$m=19456,t=2,p=1$iFvumOvFmcXA56PC5vXFjg$Bg2YZQNzjQTFBWlHk4/73Yg37HwFXMK72Xqcb3oX6MM';
 
+-- username is stored lowercase; login is case-insensitive ("Admin" works too)
 INSERT INTO users (id, username, email, password_hash, display_name, bio, role) VALUES
-  (1, 'aom',  'aom@dormkitchen.app',   @pw, 'แอดมินออม', NULL, 'admin'),
-  (2, 'kant', 'kant@dormkitchen.app',  @pw, 'กันต์',      NULL, 'admin'),
-  (3, 'ploy', 'ploy@university.ac.th', @pw, 'พลอย',      'เด็กหอปี 2 ชอบเมนูง่าย ๆ ในงบไม่เกิน 40 บาท', 'user'),
-  (4, 'mint', 'mint@university.ac.th', @pw, 'มินท์ S.',   NULL, 'user'),
-  (5, 'nat',  'nat@university.ac.th',  @pw, 'ณัฐ K.',     NULL, 'user'),
-  (6, 'beam', 'beam@university.ac.th', @pw, 'บีม',       NULL, 'user');
+  (1, 'admin',   'admin@lamduan.mfu.ac.th',   @pw, 'Admin',   NULL, 'admin'),
+  (2, 'chanan',  'chanan@lamduan.mfu.ac.th',  @pw, 'Chanan',  'เด็กหอปี 3 ชอบเมนูง่าย ๆ ในงบไม่เกิน 40 บาท', 'user'),
+  (3, 'meepooh', 'meepooh@lamduan.mfu.ac.th', @pw, 'Meepooh', NULL, 'user'),
+  (4, 'not',     'not@lamduan.mfu.ac.th',     @pw, 'Not',     NULL, 'user'),
+  (5, 'flim',    'flim@lamduan.mfu.ac.th',    @pw, 'Flim',    NULL, 'user'),
+  (6, 'benz',    'benz@lamduan.mfu.ac.th',    @pw, 'Benz',    NULL, 'user'),
+  (7, 'pattie',  'pattie@lamduan.mfu.ac.th',  @pw, 'Pattie',  NULL, 'user');
 
 INSERT INTO recipes (id, author_id, category_id, title, description, other_equipment, cook_time_min, cost_baht, servings, tip, created_at) VALUES
-  (1, 4, 1, 'ข้าวไข่ข้นไมโครเวฟ', 'ไข่นุ่ม ๆ ราดข้าวอุ่น ๆ อิ่มง่ายในชามเดียว ไม่ต้องมีเตา เหมาะกับวันเรียนแน่น',
+  (1, 3, 1, 'ข้าวไข่ข้นไมโครเวฟ', 'ไข่นุ่ม ๆ ราดข้าวอุ่น ๆ อิ่มง่ายในชามเดียว ไม่ต้องมีเตา เหมาะกับวันเรียนแน่น',
      'ชามทนความร้อน, ส้อม', 10, 35, 1, 'ไม่ใส่ไข่ทั้งเปลือกในไมโครเวฟ ใช้ชามที่ระบุว่าเข้าไมโครเวฟได้ และใช้ผ้าแห้งจับชามร้อน', '2026-10-28 12:00:00'),
-  (2, 3, 1, 'ข้าวไข่ข้นนมสด', 'ไข่นุ่ม ๆ ราดข้าวอุ่น ๆ อิ่มง่ายในชามเดียว ไม่ต้องมีเตา เหมาะกับวันเรียนแน่น',
+  (2, 2, 1, 'ข้าวไข่ข้นนมสด', 'ไข่นุ่ม ๆ ราดข้าวอุ่น ๆ อิ่มง่ายในชามเดียว ไม่ต้องมีเตา เหมาะกับวันเรียนแน่น',
      'ชามทนความร้อน, ส้อม', 10, 35, 1, 'ไม่ใส่ไข่ทั้งเปลือกในไมโครเวฟ ใช้ชามที่ระบุว่าเข้าไมโครเวฟได้ และใช้ผ้าแห้งจับชามร้อน', '2026-10-30 12:00:00'),
-  (3, 3, 2, 'มาม่าต้มยำนมสด', 'บะหมี่กึ่งสำเร็จรูปรสต้มยำ เติมนมสดให้น้ำซุปกลมกล่อม',
+  (3, 2, 2, 'มาม่าต้มยำนมสด', 'บะหมี่กึ่งสำเร็จรูปรสต้มยำ เติมนมสดให้น้ำซุปกลมกล่อม',
      'ถ้วย, ตะเกียบ', 8, 30, 1, NULL, '2026-10-29 18:00:00'),
-  (4, 3, 1, 'ข้าวไข่ดาวน้ำ', 'ไข่ดาวน้ำนุ่ม ๆ ทำในไมโครเวฟ วางบนข้าวสวยร้อน ๆ',
+  (4, 2, 1, 'ข้าวไข่ดาวน้ำ', 'ไข่ดาวน้ำนุ่ม ๆ ทำในไมโครเวฟ วางบนข้าวสวยร้อน ๆ',
      'ชามทนความร้อน', 7, 28, 1, NULL, '2026-10-29 08:00:00'),
-  (5, 5, 3, 'ไข่ตุ๋นถ้วยนม', 'ไข่ตุ๋นเนื้อเนียนในถ้วยเดียว',
+  (5, 4, 3, 'ไข่ตุ๋นถ้วยนม', 'ไข่ตุ๋นเนื้อเนียนในถ้วยเดียว',
      'ถ้วยทนความร้อน', 12, 25, 1, NULL, '2026-10-27 12:00:00'),
-  (6, 4, 3, 'เต้าหู้ซีอิ๊วง่าย ๆ', 'เต้าหู้ไข่ต้มในหม้อไฟฟ้า ราดซีอิ๊ว',
+  (6, 3, 3, 'เต้าหู้ซีอิ๊วง่าย ๆ', 'เต้าหู้ไข่ต้มในหม้อไฟฟ้า ราดซีอิ๊ว',
      'จาน', 10, 32, 1, NULL, '2026-10-26 12:00:00');
 
 INSERT INTO recipe_equipment (recipe_id, equipment_id) VALUES
@@ -69,5 +71,5 @@ INSERT INTO recipe_steps (recipe_id, step_no, title, instruction) VALUES
   (6, 2, 'ราดซีอิ๊ว', 'ตักใส่จาน ราดซีอิ๊วขาว');
 
 INSERT INTO favorites (user_id, recipe_id) VALUES
-  (3, 1), (3, 5), (3, 6),
-  (4, 2);
+  (2, 1), (2, 5), (2, 6),
+  (3, 2);

@@ -41,9 +41,22 @@ async function setupDatabase({ database, seed = true, quiet = false } = {}) {
 
 if (require.main === module) {
   setupDatabase({ seed: !process.argv.includes('--no-seed') }).catch((err) => {
-    console.error('✖ DB setup failed:', err.message);
+    console.error('✖ DB setup failed:', describeDbError(err));
     process.exit(1);
   });
 }
 
-module.exports = { setupDatabase };
+/** Turn mysql2 / network errors into a readable hint (some have an empty message). */
+function describeDbError(err) {
+  const code = err.code || (err.errors && err.errors[0] && err.errors[0].code);
+  const host = `${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || 3306}`;
+  const hints = {
+    ECONNREFUSED: `เชื่อมต่อ MySQL ที่ ${host} ไม่ได้ — เปิด XAMPP แล้วกด Start ที่ MySQL หรือยัง?`,
+    ER_ACCESS_DENIED_ERROR: 'DB_USER / DB_PASSWORD ใน .env ไม่ถูกต้อง',
+    ENOTFOUND: `ไม่พบเครื่อง ${host} — ตรวจ DB_HOST ใน .env`,
+    ETIMEDOUT: `เชื่อมต่อ ${host} หมดเวลา — ตรวจ DB_HOST / DB_PORT ใน .env`,
+  };
+  return `${code || ''} ${hints[code] || err.message || String(err)}`.trim();
+}
+
+module.exports = { setupDatabase, describeDbError };

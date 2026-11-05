@@ -136,7 +136,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"newbie{{$randomInt}}\",\n  \"email\": \"newbie{{$randomInt}}@university.ac.th\",\n  \"displayName\": \"น้องใหม่\",\n  \"password\": \"abc12345\",\n  \"confirmPassword\": \"abc12345\",\n  \"acceptTerms\": true\n}",
+              "raw": "{\n  \"username\": \"newbie{{$randomInt}}\",\n  \"email\": \"newbie{{$randomInt}}@lamduan.mfu.ac.th\",\n  \"displayName\": \"น้องใหม่\",\n  \"password\": \"abc12345\",\n  \"confirmPassword\": \"abc12345\",\n  \"acceptTerms\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -182,7 +182,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"a\",\n  \"email\": \"ploy@\",\n  \"password\": \"short\"\n}",
+              "raw": "{\n  \"username\": \"a\",\n  \"email\": \"chanan@\",\n  \"password\": \"short\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -228,7 +228,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"ploy\",\n  \"password\": \"Wrong12345\"\n}",
+              "raw": "{\n  \"username\": \"chanan\",\n  \"password\": \"Wrong12345\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -238,7 +238,7 @@
           }
         },
         {
-          "name": "Login as ploy (user)",
+          "name": "Login as chanan (user)",
           "event": [
             {
               "listen": "test",
@@ -276,7 +276,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"ploy\",\n  \"password\": \"Password123\"\n}",
+              "raw": "{\n  \"username\": \"chanan\",\n  \"password\": \"Password123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -332,7 +332,7 @@
       ]
     },
     {
-      "name": "2. Recipes (as ploy)",
+      "name": "2. Recipes (as chanan)",
       "item": [
         {
           "name": "Home feed",
@@ -749,7 +749,7 @@
       ]
     },
     {
-      "name": "3. Favorites & profile (as ploy)",
+      "name": "3. Favorites & profile (as chanan)",
       "item": [
         {
           "name": "Save favorite",
@@ -968,7 +968,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"displayName\": \"พลอย\",\n  \"bio\": \"เด็กหอปี 2\"\n}",
+              "raw": "{\n  \"displayName\": \"Chanan\",\n  \"bio\": \"เด็กหอปี 3\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1068,10 +1068,10 @@
       ]
     },
     {
-      "name": "4. Admin (as aom)",
+      "name": "4. Admin (as admin)",
       "item": [
         {
-          "name": "Login as aom (admin)",
+          "name": "Login as admin (admin)",
           "event": [
             {
               "listen": "test",
@@ -1109,7 +1109,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"aom\",\n  \"password\": \"Password123\"\n}",
+              "raw": "{\n  \"username\": \"Admin\",\n  \"password\": \"Password123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1453,7 +1453,7 @@
           }
         },
         {
-          "name": "Promote beam to admin",
+          "name": "Promote flim to admin",
           "event": [
             {
               "listen": "test",
@@ -1484,14 +1484,14 @@
               ]
             },
             "url": {
-              "raw": "{{baseUrl}}/admin/users/6/role",
+              "raw": "{{baseUrl}}/admin/users/5/role",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "admin",
                 "users",
-                "6",
+                "5",
                 "role"
               ],
               "query": []
@@ -1508,7 +1508,7 @@
           }
         },
         {
-          "name": "Demote beam back to user",
+          "name": "Demote flim back to user",
           "event": [
             {
               "listen": "test",
@@ -1539,14 +1539,14 @@
               ]
             },
             "url": {
-              "raw": "{{baseUrl}}/admin/users/6/role",
+              "raw": "{{baseUrl}}/admin/users/5/role",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "admin",
                 "users",
-                "6",
+                "5",
                 "role"
               ],
               "query": []

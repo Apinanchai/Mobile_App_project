@@ -5,7 +5,7 @@ afterAll(() => pool.end());
 
 const validRegister = (over = {}) => ({
   username: 'newbie',
-  email: 'newbie@university.ac.th',
+  email: 'newbie@lamduan.mfu.ac.th',
   displayName: 'น้องใหม่',
   password: 'abc12345',
   confirmPassword: 'abc12345',
@@ -43,7 +43,7 @@ describe('POST /api/auth/register', () => {
 
   test('409 when username or email is taken', async () => {
     const res = await api().post('/api/auth/register')
-      .send(validRegister({ username: 'ploy', email: 'ploy@university.ac.th' }));
+      .send(validRegister({ username: 'chanan', email: 'chanan@lamduan.mfu.ac.th' }));
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('ACCOUNT_EXISTS');
     expect(res.body.error.details).toHaveProperty('username');
@@ -52,7 +52,7 @@ describe('POST /api/auth/register', () => {
 
   test('400 with per-field details for invalid input', async () => {
     const res = await api().post('/api/auth/register').send({
-      username: 'a!', email: 'ploy@', displayName: '', password: 'short', confirmPassword: 'other',
+      username: 'a!', email: 'chanan@', displayName: '', password: 'short', confirmPassword: 'other',
     });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
@@ -71,18 +71,18 @@ describe('POST /api/auth/register', () => {
 
 describe('POST /api/auth/login', () => {
   test('logs in with username + password', async () => {
-    const res = await api().post('/api/auth/login').send({ username: 'ploy', password: 'Password123' });
+    const res = await api().post('/api/auth/login').send({ username: 'chanan', password: 'Password123' });
     expect(res.status).toBe(200);
-    expect(res.body.data.user).toMatchObject({ username: 'ploy', role: 'user' });
+    expect(res.body.data.user).toMatchObject({ username: 'chanan', role: 'user' });
   });
 
   test('username is case-insensitive', async () => {
-    const res = await api().post('/api/auth/login').send({ username: 'PLOY', password: 'Password123' });
+    const res = await api().post('/api/auth/login').send({ username: 'CHANAN', password: 'Password123' });
     expect(res.status).toBe(200);
   });
 
   test('wrong password and unknown user give the same generic 401', async () => {
-    const a = await api().post('/api/auth/login').send({ username: 'ploy', password: 'Wrong12345' });
+    const a = await api().post('/api/auth/login').send({ username: 'chanan', password: 'Wrong12345' });
     const b = await api().post('/api/auth/login').send({ username: 'nobody', password: 'Wrong12345' });
     expect(a.status).toBe(401);
     expect(b.status).toBe(401);
@@ -105,10 +105,10 @@ describe('POST /api/auth/login', () => {
 
 describe('GET /api/auth/me & logout', () => {
   test('returns the current user with a valid token', async () => {
-    const token = await tokenFor('mint');
+    const token = await tokenFor('meepooh');
     const res = await api().get('/api/auth/me').set(auth(token));
     expect(res.status).toBe(200);
-    expect(res.body.data.user.username).toBe('mint');
+    expect(res.body.data.user.username).toBe('meepooh');
   });
 
   test('401 without a token', async () => {
@@ -118,7 +118,7 @@ describe('GET /api/auth/me & logout', () => {
   });
 
   test('401 with a tampered token', async () => {
-    const token = await tokenFor('mint');
+    const token = await tokenFor('meepooh');
     const res = await api().get('/api/auth/me').set(auth(token.slice(0, -2) + 'xx'));
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('INVALID_TOKEN');
@@ -133,7 +133,7 @@ describe('GET /api/auth/me & logout', () => {
   });
 
   test('logout responds 200 for a logged-in user', async () => {
-    const token = await tokenFor('mint');
+    const token = await tokenFor('meepooh');
     const res = await api().post('/api/auth/logout').set(auth(token));
     expect(res.status).toBe(200);
   });
