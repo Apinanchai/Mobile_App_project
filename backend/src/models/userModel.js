@@ -19,13 +19,59 @@ function toUser(row) {
 const UserModel = {
   toUser,
 
-  /** Includes password_hash — only for login. */
+  /** Includes password_hash + token_version — only for login. */
   async findAuthByUsername(username) {
     const [rows] = await pool.query(
-      `SELECT ${PUBLIC_COLS}, u.password_hash FROM users u WHERE u.username = ? LIMIT 1`,
+      `SELECT ${PUBLIC_COLS}, u.password_hash, u.token_version FROM users u WHERE u.username = ? LIMIT 1`,
       [username]
     );
     return rows[0] || null;
+  },
+
+  /** Login lookup by email instead of username. */
+  async findAuthByEmail(email) {
+    const [rows] = await pool.query(
+      `SELECT ${PUBLIC_COLS}, u.password_hash, u.token_version FROM users u WHERE u.email = ? LIMIT 1`,
+      [email]
+    );
+    return rows[0] || null;
+  },
+
+  /** First free username: base, base2, base3, ... */
+  async uniqueUsername(base) {
+    const [rows] = await pool.query(`SELECT username FROM users WHERE username = ? OR username LIKE ?`,
+      [base, `${base.replace(/[\\%_]/g, '\\$&')}%`]);
+    const taken = new Set(rows.map((r) => r.username));
+    if (!taken.has(base)) return base;
+    for (let i = 2; ; i += 1) {
+      if (!taken.has(`${base}${i}`)) return `${base}${i}`;
+    }
+  },
+
+  /** Includes password_hash + token_version — for requireAuth and change-password. */
+  async findAuthById(id) {
+    const [rows] = await pool.query(
+      `SELECT ${PUBLIC_COLS}, u.password_hash, u.token_version FROM users u WHERE u.id = ? LIMIT 1`,
+      [id]
+    );
+    return rows[0] || null;
+  },
+
+  /** Invalidate every token issued so far (logout). Returns the new version. */
+  async bumpTokenVersion(id) {
+    await pool.query(`UPDATE users SET token_version = token_version + 1 WHERE id = ?`, [id]);
+    const [[row]] = await pool.query(`SELECT token_version FROM users WHERE id = ?`, [id]);
+    return row ? row.token_version : null;
+  },
+
+  /** New password hash + invalidate old tokens. Returns the new token version. */
+  async updatePassword(id, passwordHash) {
+    await pool.query(
+      `UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?`,
+      [passwordHash, id]
+    );
+    const [[row]] = await pool.query(`SELECT token_version FROM users WHERE id = ?`, [id]);
+    return row ? row.token_version : null;
   },
 
   async findById(id) {

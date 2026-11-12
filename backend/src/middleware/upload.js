@@ -57,4 +57,4 @@ function removeUploadedFile(url) {
   fs.unlink(target, () => {});
 }
 
-module.exports = { imageUpload, removeUploadedFile, UPLOAD_ROOT };
+module.exports = { imageUpload, removeUploadedFile, detectImageType, UPLOAD_ROOT };

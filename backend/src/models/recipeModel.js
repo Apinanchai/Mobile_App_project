@@ -3,7 +3,10 @@ const { pool } = require('../config/db');
 const SORTS = {
   latest: 'r.created_at DESC, r.id DESC',
   cost: 'r.cost_baht ASC, r.created_at DESC',
+  cost_desc: 'r.cost_baht DESC, r.created_at DESC',
   time: 'r.cook_time_min ASC, r.created_at DESC',
+  time_desc: 'r.cook_time_min DESC, r.created_at DESC',
+  popular: 'like_count DESC, r.created_at DESC',
   favorited: 'f.created_at DESC', // only valid with favoritesOf
 };
 
@@ -18,11 +21,15 @@ function toSummary(row, equipmentByRecipe, viewerId) {
     cookTimeMin: row.cook_time_min,
     costBaht: Number(row.cost_baht),
     servings: row.servings,
+    isEasy: Boolean(row.is_easy),
     category: { id: row.category_id, code: row.category_code, name: row.category_name },
     equipment: equipmentByRecipe.get(row.id) || [],
     author: { id: row.author_id, username: row.author_username, displayName: row.author_display_name, avatarUrl: row.author_avatar_url },
     isOwner: viewerId != null && row.author_id === viewerId,
     isFavorite: Boolean(row.is_favorite),
+    likeCount: Number(row.like_count) || 0,
+    isLiked: Boolean(row.is_liked),
+    commentCount: Number(row.comment_count) || 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -48,7 +55,10 @@ const BASE_SELECT = (viewerId) => `
   SELECT r.*, c.code AS category_code, c.name AS category_name,
          u.username AS author_username, u.display_name AS author_display_name,
          u.avatar_url AS author_avatar_url, u.email AS author_email, u.role AS author_role,
-         ${viewerId != null ? 'EXISTS(SELECT 1 FROM favorites fv WHERE fv.user_id = ? AND fv.recipe_id = r.id)' : '0'} AS is_favorite`;
+         ${viewerId != null ? 'EXISTS(SELECT 1 FROM favorites fv WHERE fv.user_id = ? AND fv.recipe_id = r.id)' : '0'} AS is_favorite,
+         ${viewerId != null ? 'EXISTS(SELECT 1 FROM recipe_likes lk WHERE lk.user_id = ? AND lk.recipe_id = r.id)' : '0'} AS is_liked,
+         (SELECT COUNT(*) FROM recipe_likes lc WHERE lc.recipe_id = r.id) AS like_count,
+         (SELECT COUNT(*) FROM comments cc WHERE cc.recipe_id = r.id) AS comment_count`;
 
 const RecipeModel = {
   /**
@@ -56,7 +66,7 @@ const RecipeModel = {
    * Equipment filter = recipe uses ANY of the selected equipment.
    */
   async search({
-    viewerId, q, equipmentIds = [], categoryId, maxCost, maxTime,
+    viewerId, q, equipmentIds = [], categoryId, maxCost, maxTime, easy,
     authorId, favoritesOf, sort = 'latest', limit = 20, offset = 0,
   }) {
     const joins = [];
@@ -77,6 +87,7 @@ const RecipeModel = {
       params.push(equipmentIds);
     }
     if (categoryId) { where.push('r.category_id = ?'); params.push(categoryId); }
+    if (easy === true) where.push('r.is_easy = 1');
     if (maxCost != null) { where.push('r.cost_baht <= ?'); params.push(maxCost); }
     if (maxTime != null) { where.push('r.cook_time_min <= ?'); params.push(maxTime); }
     if (authorId != null) { where.push('r.author_id = ?'); params.push(authorId); }
@@ -101,7 +112,7 @@ const RecipeModel = {
       orderSql = SORTS[sort] || SORTS.latest;
     }
 
-    const selectParams = viewerId != null ? [viewerId] : [];
+    const selectParams = viewerId != null ? [viewerId, viewerId] : [];
     const [rows] = await pool.query(
       `${BASE_SELECT(viewerId)} ${fromSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
       [...selectParams, ...params, ...orderParams, limit, offset]
@@ -120,7 +131,7 @@ const RecipeModel = {
 
   /** Full detail (screens 08, 09, 23, 28). */
   async findById(id, viewerId) {
-    const selectParams = viewerId != null ? [viewerId] : [];
+    const selectParams = viewerId != null ? [viewerId, viewerId] : [];
     const [rows] = await pool.query(
       `${BASE_SELECT(viewerId)}
          FROM recipes r
@@ -161,10 +172,10 @@ const RecipeModel = {
   async create(conn, authorId, data) {
     const [res] = await conn.query(
       `INSERT INTO recipes
-         (author_id, category_id, title, description, other_equipment, cook_time_min, cost_baht, servings, tip)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (author_id, category_id, title, description, other_equipment, cook_time_min, cost_baht, servings, tip, is_easy)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [authorId, data.categoryId, data.title, data.description, data.otherEquipment,
-        data.cookTimeMin, data.costBaht, data.servings, data.tip]
+        data.cookTimeMin, data.costBaht, data.servings, data.tip, data.isEasy ? 1 : 0]
     );
     await this._writeChildren(conn, res.insertId, data);
     return res.insertId;
@@ -174,10 +185,10 @@ const RecipeModel = {
   async update(conn, id, data) {
     await conn.query(
       `UPDATE recipes SET category_id = ?, title = ?, description = ?, other_equipment = ?,
-              cook_time_min = ?, cost_baht = ?, servings = ?, tip = ?
+              cook_time_min = ?, cost_baht = ?, servings = ?, tip = ?, is_easy = ?
         WHERE id = ?`,
       [data.categoryId, data.title, data.description, data.otherEquipment,
-        data.cookTimeMin, data.costBaht, data.servings, data.tip, id]
+        data.cookTimeMin, data.costBaht, data.servings, data.tip, data.isEasy ? 1 : 0, id]
     );
     await conn.query(`DELETE FROM recipe_equipment   WHERE recipe_id = ?`, [id]);
     await conn.query(`DELETE FROM recipe_ingredients WHERE recipe_id = ?`, [id]);

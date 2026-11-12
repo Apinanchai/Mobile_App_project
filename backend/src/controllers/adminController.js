@@ -3,6 +3,7 @@ const { withTransaction } = require('../config/db');
 const UserModel = require('../models/userModel');
 const RecipeModel = require('../models/recipeModel');
 const DeletionLogModel = require('../models/deletionLogModel');
+const ReportModel = require('../models/reportModel');
 const { Checker, parseId, parseIdList, parsePaging } = require('../validators/helpers');
 const { adminRecipe, paginated } = require('../utils/serialize');
 const { parseListQuery } = require('./recipeController');
@@ -11,15 +12,17 @@ const { removeUploadedFile } = require('../middleware/upload');
 const AdminController = {
   /** GET /api/admin/overview — screen 26 */
   async overview(req, res) {
-    const [totalRecipes, users, latest] = await Promise.all([
+    const [totalRecipes, users, latest, reports] = await Promise.all([
       RecipeModel.count(),
       UserModel.countByRole(),
       RecipeModel.search({ viewerId: req.user.id, sort: 'latest', limit: 5, offset: 0 }),
+      ReportModel.counts(),
     ]);
     res.json({
       data: {
         totalRecipes,
         users,
+        reports, // { all, open, resolved } — "รอดำเนินการ X เรื่อง · ทั้งหมด Y"
         latestRecipes: latest.items.map(adminRecipe),
       },
     });

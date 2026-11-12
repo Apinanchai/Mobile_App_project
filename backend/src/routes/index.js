@@ -8,6 +8,8 @@ router.get('/lookups', a(LookupController.all));
 router.use('/auth', require('./authRoutes'));
 router.use('/recipes', require('./recipeRoutes'));
 router.use('/favorites', require('./favoriteRoutes'));
+router.use('/comments', require('./commentRoutes'));
+router.use('/reports', require('./reportRoutes'));
 router.use('/profile', require('./profileRoutes'));
 router.use('/admin', require('./adminRoutes'));
 

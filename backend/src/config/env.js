@@ -15,6 +15,9 @@ const env = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
   corsOrigin: process.env.CORS_ORIGIN || '*',
+  // Optional: fixed address the app uses to reach this server (no trailing slash),
+  // e.g. http://192.168.1.10:3000. If empty, image URLs use the request's own host.
+  publicUrl: (process.env.PUBLIC_URL || '').replace(/\/+$/, ''),
 };
 
 if (!env.jwt.secret || env.jwt.secret.length < 16) {

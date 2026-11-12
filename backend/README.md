@@ -15,8 +15,12 @@ cd backend
 npm install
 cp .env.example .env        # Windows: copy .env.example .env  แล้วแก้ DB_USER / DB_PASSWORD / JWT_SECRET
 npm run db:setup            # สร้าง DB dorm_kitchen + ตาราง + ข้อมูลตัวอย่าง (ลบข้อมูลเดิมทิ้ง!)
-npm run dev                 # http://localhost:3000/api
+npm run dev                 # http://localhost:3000/api  (ทุก request จะขึ้น log ใน terminal)
 ```
+
+> คำสั่ง `npm` ทั้งหมดรันจากโฟลเดอร์ `project` ได้ด้วย (มี `package.json` ทางลัดอยู่ที่นั่น) เช่น `npm run dev`, `npm test` — ครั้งแรกใช้ `npm run setup` แทน `npm install`
+
+> **หลัง `git pull` ที่มีการแก้ `schema.sql` ต้องรัน `npm run db:setup` ใหม่** — ถ้าลืม `npm run dev` จะเตือนว่า "ฐานข้อมูลเป็นโครงสร้างเวอร์ชันเก่า"
 
 บัญชีตัวอย่าง (รหัสผ่านทุกบัญชี `Password123`)
 
@@ -32,13 +36,24 @@ npm run dev                 # http://localhost:3000/api
 
 > ถ้าใช้ phpMyAdmin: สร้าง DB `dorm_kitchen` (utf8mb4_unicode_ci) แล้ว import `database/schema.sql` ตามด้วย `database/seed.sql`
 
-## ทดสอบ API
+## ทดสอบ
 
 ```bash
-npm test     # Jest + Supertest 90 tests — ใช้ DB แยกชื่อ dorm_kitchen_test (สร้างให้อัตโนมัติ)
+npm test            # ทั้งหมด 253 เคส (unit + api)
+npm run test:unit   # 115 unit tests — ทดสอบทีละชิ้น ใช้ mock แทนฐานข้อมูล ไม่ต้องเปิด XAMPP (~2 วินาที)
+npm run test:api    # 138 API tests — Jest + Supertest ยิง API จริง ใช้ DB แยก dorm_kitchen_test (สร้างให้อัตโนมัติ)
 ```
 
-Postman: import `postman/DormKitchen.postman_collection.json` แล้วกด **Run collection** (รัน `npm run db:setup` ก่อนเพื่อให้ข้อมูลตรง) — token จะถูกเก็บให้อัตโนมัติหลัง Login
+| ชุด | ไฟล์ | ทดสอบอะไร |
+|---|---|---|
+| unit | `tests/unit/validators.test.js` | กฎการกรอกข้อมูล: username, email, รหัสผ่าน, ฟอร์มสูตร, ตัวช่วยแบ่งหน้า |
+| unit | `tests/unit/middleware.test.js` | JWT / token ถูกยกเลิก / role / เจ้าของสูตร / รูปแบบ error |
+| unit | `tests/unit/controllers.test.js` | logic ใน controller (login, เปลี่ยนรหัสผ่าน, สูตรโปรด, admin ลบ/เปลี่ยนบทบาท) โดย mock model |
+| unit | `tests/unit/utils.test.js` | URL รูป, ซ่อนข้อมูลเจ้าของ, ตรวจไฟล์รูป, argon2id, ข้อความ error ตอน setup |
+| unit | `tests/unit/social.test.js` | ต้นไม้ความคิดเห็น, ไลก์, ตอบกลับ/แก้/ลบความคิดเห็น, แจ้งปัญหา, สมัครโดยไม่มี username |
+| api | `tests/api/*.test.js` | ทุก endpoint กับฐานข้อมูลจริง |
+
+Postman / LiteClient: import `postman/DormKitchen.postman_collection.json` แล้วกด **Run collection** (60 request — รัน `npm run db:setup` ก่อนเพื่อให้ข้อมูลตรง) — token จะถูกเก็บให้อัตโนมัติหลัง Login
 
 ## โครงสร้างโฟลเดอร์
 
@@ -50,10 +65,13 @@ src/
   models/       userModel, recipeModel, favoriteModel, lookupModel, deletionLogModel   ← SQL อยู่ที่นี่เท่านั้น
   controllers/  auth, recipe, favorite, profile, admin, lookup                        ← business logic
   routes/       แต่ละ resource + index.js
-  middleware/   auth (JWT + role), ownership, upload (รูป), errorHandler
+  middleware/   auth (JWT + role), ownership, upload (รูป), errorHandler,
+                absoluteUrls (แปลง path รูปเป็น URL เต็ม), requestLogger (log ใน terminal)
   validators/   ตรวจข้อมูล input
-  utils/        AppError, asyncHandler, serialize
-tests/          Jest + Supertest
+  utils/        AppError, asyncHandler, serialize, password (argon2id)
+tests/
+  unit/         unit tests (mock model, ไม่ใช้ DB)
+  api/          API tests (Jest + Supertest + DB จริง)
 postman/        Postman collection
 ```
 
@@ -74,7 +92,7 @@ postman/        Postman collection
 | HTTP | code | เมื่อไหร่ |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | ข้อมูลไม่ครบ/ผิดรูปแบบ (ดู `details`) |
-| 401 | `UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_EXPIRED` | ไม่มี token / token ผิด / หมดอายุ → พาไปหน้า Login |
+| 401 | `UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_EXPIRED` / `TOKEN_REVOKED` | ไม่มี token / token ผิด / หมดอายุ / ออกจากระบบหรือเปลี่ยนรหัสผ่านไปแล้ว → พาไปหน้า Login |
 | 401 | `INVALID_CREDENTIALS` | username หรือรหัสผ่านผิด (ข้อความเดียวกันทั้งสองกรณี) |
 | 403 | `FORBIDDEN` | ไม่ใช่เจ้าของสูตร / ไม่ใช่ admin |
 | 404 | `NOT_FOUND` | ไม่พบข้อมูล |
@@ -94,9 +112,9 @@ postman/        Postman collection
 ### Auth
 | Method | Path | หน้า | Body / หมายเหตุ |
 |---|---|---|---|
-| POST | `/api/auth/register` | 03 | `{ username, email, displayName, password, confirmPassword, acceptTerms: true }` → `201 { token, user }` · role = user เสมอ |
-| POST | `/api/auth/login` | 02, 04 | `{ username, password }` → `{ token, user }` |
-| POST | `/api/auth/logout` 🔒 | 19 | แอปลบ token ที่เก็บไว้ |
+| POST | `/api/auth/register` | 03 | `{ email, displayName, password, confirmPassword, acceptTerms: true, username? }` → `201 { token, user }` · role = user เสมอ · **ไม่ส่ง username ก็ได้** ระบบสร้างจากอีเมลให้ (chanan@… → `chanan`, ถ้าซ้ำเป็น `chanan2`) |
+| POST | `/api/auth/login` | 02, 04 | `{ email, password }` **หรือ** `{ username, password }` → `{ token, user }` · ช่องเดียวพิมพ์ได้ทั้ง username และอีเมล |
+| POST | `/api/auth/logout` 🔒 | 19 | ยกเลิก token ที่เซิร์ฟเวอร์ (token ทุกเครื่องของบัญชีนี้ใช้ไม่ได้อีก) — แอปลบ token ที่เก็บไว้ด้วย |
 | GET | `/api/auth/me` 🔒 | เปิดแอป | คืน user ปัจจุบัน (ใช้เช็กว่า token ยังใช้ได้ + ดู role ว่าจะไปหน้า User หรือ Admin) |
 
 กติกา: username `a-z 0-9 _ .` 3–30 ตัว (ไม่สนตัวพิมพ์เล็ก/ใหญ่) · รหัสผ่าน ≥ 8 ตัว มีทั้งตัวอักษรและตัวเลข
@@ -122,7 +140,8 @@ Query ของ `GET /api/recipes`
 | `maxCost` | `40` | งบ ≤ ฿40 |
 | `maxTime` | `15` | เวลาทำ ≤ 15 นาที |
 | `author` | `me` หรือ `3` | เฉพาะสูตรของคนนั้น |
-| `sort` | `latest` · `relevance` · `cost` · `time` | ค่าเริ่มต้น: `relevance` ถ้ามี `q`, ไม่งั้น `latest` |
+| `easy` | `true` | เฉพาะสูตรที่ติดป้าย "ทำง่าย" |
+| `sort` | `latest` · `relevance` · `cost` · `cost_desc` · `time` · `time_desc` · `popular` | `cost`/`time` = น้อย→มาก, `_desc` = มาก→น้อย, `popular` = ไลก์มากสุดก่อน · ค่าเริ่มต้น: `relevance` ถ้ามี `q`, ไม่งั้น `latest` |
 | `page`, `limit` | `1`, `20` | limit สูงสุด 50 |
 
 Body สร้าง/แก้สูตร (ลำดับใน `ingredients` / `steps` = ลำดับที่แสดง — แอปลากสลับแล้วส่ง array ใหม่มาได้เลย)
@@ -141,25 +160,31 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
   "steps": [ { "title": "ผสมไข่ให้เข้ากัน", "instruction": "ตอกไข่ใส่ชาม..." } ]
 }
 ```
+ไม่บังคับ: `isEasy` (true/false, ค่าเริ่มต้น false = ป้าย "ทำง่าย") · `categoryId` ดูได้จาก `/api/lookups` (1 จานข้าว, 2 เส้น, 3 ของว่าง, 4 เครื่องดื่ม) · อุปกรณ์ 1 ไมโครเวฟ, 2 หม้อหุงข้าว, 3 หม้อไฟฟ้า, 4 ไม่ใช้ความร้อน, 5 กระทะ
 บังคับ: `title` (≤80), `categoryId`, `equipmentIds` (≥1), `cookTimeMin` (1–600), `costBaht` (0–10000), `servings` (1–50), `ingredients` (≥1), `steps` (≥1)
 แนะนำ flow ในแอป: `POST /recipes` (JSON) → ได้ `id` → ถ้ามีรูปค่อย `POST /recipes/:id/image`
 
 ตัวอย่าง recipe ที่ได้กลับ
 ```json
 {
-  "id": 2, "title": "ข้าวไข่ข้นนมสด", "description": "...", "imageUrl": "/uploads/recipes/xxx.jpg",
+  "id": 2, "title": "ข้าวไข่ข้นนมสด", "description": "...", "imageUrl": "http://10.0.2.2:3000/uploads/recipes/xxx.jpg",
   "cookTimeMin": 10, "costBaht": 35, "servings": 1,
   "category": { "id": 1, "code": "rice", "name": "จานข้าว" },
   "equipment": [ { "id": 1, "code": "microwave", "name": "ไมโครเวฟ" } ],
   "author": { "id": 2, "username": "chanan", "displayName": "Chanan", "avatarUrl": null },
-  "isOwner": true, "isFavorite": false,
+  "isEasy": false, "isOwner": true, "isFavorite": false,
+  "likeCount": 2, "isLiked": false, "commentCount": 1,
   "createdAt": "2026-10-30T05:00:00.000Z", "updatedAt": "...",
   "otherEquipment": "ชามทนความร้อน, ส้อม", "tip": "...",
   "ingredients": [ { "name": "ข้าวสวย", "amount": "1 ถ้วย" } ],
   "steps": [ { "stepNo": 1, "title": "ผสมไข่ให้เข้ากัน", "instruction": "..." } ]
 }
 ```
-(หน้า list จะไม่มี `otherEquipment`, `tip`, `ingredients`, `steps`) — รูปเปิดได้ที่ `http://<host>:3000` + `imageUrl`
+(หน้า list จะไม่มี `otherEquipment`, `tip`, `ingredients`, `steps`)
+
+**URL รูป (`imageUrl`, `avatarUrl`)** เป็น URL เต็ม ใช้กับ `Image.network(...)` ได้ทันที — host จะตรงกับที่แอปเรียกมา
+(emulator เรียก `10.0.2.2:3000` ก็ได้ `http://10.0.2.2:3000/uploads/...`, มือถือจริงเรียก IP คอมก็ได้ IP นั้น)
+ถ้าอยากกำหนดเอง ใส่ `PUBLIC_URL=http://192.168.1.10:3000` ใน `.env` · ในฐานข้อมูลเก็บแค่ path `/uploads/...`
 
 ### Favorites 🔒
 | Method | Path | หน้า | คำอธิบาย |
@@ -168,11 +193,43 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | PUT | `/api/favorites/:recipeId` | 08, 23 | บันทึก (กดซ้ำได้ ไม่ error) |
 | DELETE | `/api/favorites/:recipeId` | 16 | เอาออก |
 
+### Likes & Comments 🔒
+| Method | Path | คำอธิบาย |
+|---|---|---|
+| PUT | `/api/recipes/:id/like` | กดถูกใจ (กดซ้ำได้) → `{ recipeId, isLiked: true, likeCount }` |
+| DELETE | `/api/recipes/:id/like` | ยกเลิกถูกใจ → `{ recipeId, isLiked: false, likeCount }` |
+| GET | `/api/recipes/:id/comments` | ความคิดเห็นทั้งหมดเป็นต้นไม้ (เก่า→ใหม่ ทุกชั้น) → `{ data: [comment], total }` |
+| POST | `/api/recipes/:id/comments` | `{ text, parentId? }` (≤ 500 ตัว) → `201 comment` · `parentId` = ความคิดเห็นที่ตอบกลับ (ซ้อนได้ทุกชั้น) |
+| PATCH | `/api/comments/:id` | แก้ข้อความ — เจ้าของเท่านั้น → `isEdited: true` |
+| DELETE | `/api/comments/:id` | ลบ (คำตอบกลับใต้มันหายตาม) — เจ้าของ **หรือ admin** → `{ deletedCommentId, deletedCount }` |
+| PUT / DELETE | `/api/comments/:id/like` | ถูกใจ / ยกเลิกถูกใจความคิดเห็น → `{ commentId, isLiked, likeCount }` |
+
+ตัวอย่าง comment
+```json
+{
+  "id": 2, "recipeId": 1, "parentId": 1, "text": "ดีใจที่ชอบนะ",
+  "author": { "id": 3, "username": "meepooh", "displayName": "Meepooh", "avatarUrl": null },
+  "replyTo": { "id": 2, "displayName": "Chanan" },
+  "likeCount": 1, "isLiked": true, "isMine": false, "isEdited": false,
+  "createdAt": "...", "updatedAt": "...",
+  "replies": [ ... ]
+}
+```
+`replyTo` ใช้แสดง "ตอบกลับ @Chanan" · `isMine` ใช้ตัดสินว่าจะโชว์ปุ่มแก้/ลบไหม
+
+### Reports — แจ้งปัญหาถึง Admin 🔒
+| Method | Path | คำอธิบาย |
+|---|---|---|
+| GET | `/api/reports/categories` | 5 หมวด: `recipe` สูตรไม่เหมาะสม · `comment` ความคิดเห็นไม่เหมาะสม · `user` ผู้ใช้ไม่เหมาะสม · `bug` แอปมีปัญหา · `other` |
+| POST | `/api/reports` | `{ category, detail (≥5), subject?, recipeId?, commentId?, reportedUserId? }` → `201 report` |
+| GET | `/api/reports/mine` | เรื่องที่ฉันแจ้ง พร้อม `status` (`open`/`resolved`) และ `adminReply` |
+
 ### Profile 🔒
 | Method | Path | หน้า | คำอธิบาย |
 |---|---|---|---|
 | GET | `/api/profile` | 17 | `{ user, stats: { recipeCount, favoriteCount } }` |
 | PATCH | `/api/profile` | 18 | `{ displayName?, bio? }` (bio ≤ 160) — แก้ username/email/role ไม่ได้ |
+| PATCH | `/api/profile/password` | 19 | `{ currentPassword, newPassword, confirmPassword }` → `{ token, user }` · รหัสเดิมผิดได้ **400** (ไม่ใช่ 401 แอปจะไม่เด้งออก) · สำเร็จแล้ว token เก่าทุกเครื่องใช้ไม่ได้ ให้แอปเก็บ token ใหม่ที่ได้กลับมา |
 | POST | `/api/profile/avatar` | 18 | multipart field `image` |
 | GET | `/api/profile/recipes` | 17 | สูตรของฉัน |
 
@@ -186,12 +243,21 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | GET | `/api/admin/deletion-logs` | – | ประวัติการลบโดย admin |
 | GET | `/api/admin/users` | 29 | `?q=&role=user\|admin` · มี `counts`, `recipeCount`, `isCurrentUser` |
 | PATCH | `/api/admin/users/:id/role` | 29 | `{ role: "user" \| "admin" }` · เปลี่ยนบทบาทตัวเองไม่ได้ · ถอด admin คนสุดท้ายไม่ได้ |
+| GET | `/api/admin/reports` | เรื่องที่ผู้ใช้แจ้ง | `?status=open\|resolved&category=` · รอดำเนินการขึ้นก่อน · มี `counts { all, open, resolved }` และอีเมลผู้แจ้ง |
+| GET | `/api/admin/reports/:id` | รายละเอียดเรื่อง | รวมสูตร / ความคิดเห็น / ผู้ใช้ที่ถูกแจ้ง |
+| PATCH | `/api/admin/reports/:id` | ตอบกลับ / ปิด / เปิดเรื่อง | `{ adminReply?, status?: "resolved" \| "open" }` |
+| DELETE | `/api/admin/reports/:id` | ลบรายการ | → 204 |
+| DELETE | `/api/comments/:id` | ลบความคิดเห็นที่ถูกแจ้ง | admin ลบความคิดเห็นของใครก็ได้ |
+
+`/api/admin/overview` มี `reports: { all, open, resolved }` สำหรับการ์ด "เรื่องที่ผู้ใช้แจ้ง" ในหน้าภาพรวม
+ลบสูตรของผู้อื่นยัง**ต้องส่ง `reason`** (`duplicate` · `not_food` · `inappropriate` · `other`) — ทีม Flutter ต้องเพิ่มช่องเลือกเหตุผลในหน้ายืนยันลบ
 
 ## ความปลอดภัยที่ทำไว้
 
 - รหัสผ่าน hash ด้วย **argon2id** (m=19 MiB, t=2, p=1 ตาม OWASP) — ไม่ส่ง hash ออกไปทาง API
 - Login ผิดได้ข้อความเดียวกันไม่ว่า username หรือรหัสผ่านผิด และใช้เวลาใกล้เคียงกัน (กันการเดาว่ามี username นี้ไหม)
 - JWT (HS256) — ทุก request โหลด user จาก DB ใหม่ ดังนั้นถ้า admin ถูกถอดสิทธิ์ token เก่าก็ใช้หน้า admin ไม่ได้ทันที
+- Logout / เปลี่ยนรหัสผ่าน จะเพิ่ม `users.token_version` — token ที่ออกก่อนหน้า (ซึ่งเก็บเลข version เก่าไว้) ใช้ไม่ได้ทันที (`TOKEN_REVOKED`)
 - สิทธิ์ตรวจที่ server ทุกครั้ง: เจ้าของสูตร (`requireRecipeOwner`), admin (`requireRole('admin')`) — ไม่พึ่งการซ่อนปุ่มในแอป
 - role ตอนสมัครเป็น `user` เสมอ, `authorId`/`role` ที่แอปส่งมาจะถูกเมิน
 - ตรวจไฟล์รูปจาก magic bytes จริง (JPG/PNG) ไม่ใช่แค่นามสกุล, จำกัด 5 MB
@@ -202,5 +268,10 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 
 - เก็บ token ด้วย `flutter_secure_storage` ไม่ใช่ SharedPreferences
 - ถ้าได้ 401 จาก endpoint ไหนก็ตาม → ลบ token แล้วพาไปหน้า Login
+- หลังเปลี่ยนรหัสผ่านสำเร็จ → แทน token เดิมด้วย `data.token` ที่ได้กลับมา
+- รูปใช้ `Image.network(recipe.imageUrl)` ได้เลย ไม่ต้องต่อ host เอง (ถ้าเป็น `null` ให้แสดงภาพ placeholder)
+- ชื่อฟิลด์ใน Flutter ตอนนี้ต่างจาก API: `name`→`title`, `time`→`cookTimeMin`, `price`→`costBaht`, `easy`→`isEasy`, ขั้นตอน `description`→`instruction` — แปลงใน `fromJson`/`toJson` ของ model
+- ใช้ `GET /api/lookups` สร้างชิปประเภท/อุปกรณ์ แทนการพิมพ์ชื่อเองในแต่ละหน้า (ตอนนี้บางหน้าใช้ "เส้น" บางหน้า "อาหารเส้น", "ไม่ใช้อุปกรณ์ร้อน" vs "ไม่ใช้ความร้อน")
+- อ้างอิงสูตร / ความคิดเห็นด้วย `id` ไม่ใช่ชื่อ (ตอนนี้ like/comment ใน Flutter ผูกกับชื่อสูตร)
 - Android emulator เรียก server เครื่องตัวเองที่ `http://10.0.2.2:3000/api`, เครื่องจริงใช้ IP ของคอมในวง Wi-Fi เดียวกัน
 - เปิดแอปครั้งแรก: เรียก `GET /api/auth/me` → ถ้า `role == "admin"` ไปหน้า 26, ไม่งั้นไปหน้า 05

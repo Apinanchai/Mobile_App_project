@@ -7,13 +7,15 @@
 INSERT INTO categories (id, code, name) VALUES
   (1, 'rice',    'จานข้าว'),
   (2, 'noodles', 'เส้น'),
-  (3, 'snack',   'ของว่าง');
+  (3, 'snack',   'ของว่าง'),
+  (4, 'drink',   'เครื่องดื่ม');
 
 INSERT INTO equipment (id, code, name) VALUES
   (1, 'microwave',    'ไมโครเวฟ'),
   (2, 'rice_cooker',  'หม้อหุงข้าว'),
   (3, 'electric_pot', 'หม้อไฟฟ้า'),
-  (4, 'no_heat',      'ไม่ใช้ความร้อน');
+  (4, 'no_heat',      'ไม่ใช้ความร้อน'),
+  (5, 'pan',          'กระทะ');
 
 SET @pw = '$argon2id$v=19$m=19456,t=2,p=1$iFvumOvFmcXA56PC5vXFjg$Bg2YZQNzjQTFBWlHk4/73Yg37HwFXMK72Xqcb3oX6MM';
 
@@ -40,6 +42,9 @@ INSERT INTO recipes (id, author_id, category_id, title, description, other_equip
      'ถ้วยทนความร้อน', 12, 25, 1, NULL, '2026-10-27 12:00:00'),
   (6, 3, 3, 'เต้าหู้ซีอิ๊วง่าย ๆ', 'เต้าหู้ไข่ต้มในหม้อไฟฟ้า ราดซีอิ๊ว',
      'จาน', 10, 32, 1, NULL, '2026-10-26 12:00:00');
+
+-- ป้าย "ทำง่าย"
+UPDATE recipes SET is_easy = 1 WHERE id IN (1, 4, 5);
 
 INSERT INTO recipe_equipment (recipe_id, equipment_id) VALUES
   (1, 1), (2, 1), (3, 3), (4, 1), (5, 1), (6, 3);
@@ -73,3 +78,24 @@ INSERT INTO recipe_steps (recipe_id, step_no, title, instruction) VALUES
 INSERT INTO favorites (user_id, recipe_id) VALUES
   (2, 1), (2, 5), (2, 6),
   (3, 2);
+
+-- users: 1 admin, 2 chanan, 3 meepooh, 4 not, 5 flim, 6 benz, 7 pattie
+INSERT INTO recipe_likes (user_id, recipe_id) VALUES
+  (2, 1), (3, 1), (4, 1), (5, 1),
+  (3, 2), (4, 2),
+  (2, 5), (6, 5),
+  (7, 3);
+
+INSERT INTO comments (id, recipe_id, user_id, parent_id, reply_to_user_id, body, created_at) VALUES
+  (1, 1, 2, NULL, NULL, 'ทำตามแล้วอร่อยมาก ไข่นุ่มจริง ๆ', '2026-10-29 08:00:00'),
+  (2, 1, 3, 1,    2,    'ดีใจที่ชอบนะ ลองโรยพริกไทยเพิ่มก็อร่อย', '2026-10-29 09:00:00'),
+  (3, 1, 2, 2,    3,    'ได้เลย พรุ่งนี้จะลองดู', '2026-10-29 10:00:00'),
+  (4, 1, 5, NULL, NULL, 'ไมโครเวฟหอผมไฟแรงกว่า ลดเหลือ 30 วินาทีพอดีเลย', '2026-10-30 12:00:00'),
+  (5, 2, 4, NULL, NULL, 'ใส่ชีสเพิ่มได้ไหมครับ', '2026-10-31 18:00:00');
+
+INSERT INTO comment_likes (user_id, comment_id) VALUES
+  (3, 1), (5, 1), (2, 2), (2, 4);
+
+INSERT INTO reports (reporter_id, category, subject, detail, recipe_id, status, admin_reply, handled_by, resolved_at, created_at) VALUES
+  (5, 'recipe', 'เต้าหู้ซีอิ๊วง่าย ๆ', 'ขั้นตอนไม่ครบ ไม่บอกว่าต้องต้มนานเท่าไหร่', 6, 'open', NULL, NULL, NULL, '2026-11-01 10:00:00'),
+  (6, 'bug', NULL, 'กดบันทึกสูตรโปรดแล้วบางครั้งไม่ขึ้นในหน้าบันทึก', NULL, 'resolved', 'แก้ไขแล้วในเวอร์ชันล่าสุด ขอบคุณที่แจ้งครับ', 1, '2026-11-02 09:00:00', '2026-11-01 20:00:00');

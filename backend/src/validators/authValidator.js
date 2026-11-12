@@ -11,8 +11,9 @@ function validateRegister(body) {
   if (typeof b.email === 'string') b.email = b.email.trim().toLowerCase();
 
   const c = new Checker(b)
+    // optional: the app may register with email only — a username is then generated
     .string('username', {
-      required: true, min: 3, max: 30, label: 'ชื่อผู้ใช้',
+      required: false, min: 3, max: 30, label: 'ชื่อผู้ใช้',
       pattern: USERNAME_RE,
       patternMsg: 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z, 0-9, _ และ . (3–30 ตัว)',
     })
@@ -32,15 +33,50 @@ function validateRegister(body) {
   return c.done();
 }
 
+/**
+ * Login with username OR email. Accepts any of these body fields:
+ *   { username, password } · { email, password } · { identifier, password }
+ * Returns { identifier, byEmail, password }.
+ */
 function validateLogin(body) {
   const b = body || {};
   const errors = {};
-  if (typeof b.username !== 'string' || !b.username.trim()) errors.username = 'กรุณากรอกชื่อผู้ใช้';
+  const raw = [b.identifier, b.email, b.username].find((v) => typeof v === 'string' && v.trim());
+  const field = b.email !== undefined && b.username === undefined && b.identifier === undefined ? 'email' : 'username';
+  if (!raw) errors[field] = 'กรุณากรอกชื่อผู้ใช้หรืออีเมล';
   if (typeof b.password !== 'string' || b.password.length < 8) {
     errors.password = 'กรุณากรอกรหัสผ่านอย่างน้อย 8 ตัวอักษร';
   }
   if (Object.keys(errors).length) throw AppError.badRequest('กรุณาตรวจสอบข้อมูลที่กรอก', errors);
-  return { username: b.username.trim().toLowerCase(), password: b.password.slice(0, 128) };
+  const identifier = raw.trim().toLowerCase();
+  return { identifier, byEmail: identifier.includes('@'), password: b.password.slice(0, 128) };
 }
 
-module.exports = { validateRegister, validateLogin };
+/**
+ * Build a valid username from an email ("Chanan.K@lamduan.mfu.ac.th" -> "chanan.k").
+ * The caller adds a number if it is already taken.
+ */
+function usernameFromEmail(email) {
+  let base = String(email).split('@')[0].toLowerCase().replace(/[^a-z0-9_.]/g, '');
+  if (base.length < 3) base = `user${base}`;
+  return base.slice(0, 24); // leave room for a numeric suffix
+}
+
+/** PATCH /api/profile/password */
+function validateChangePassword(body) {
+  const b = body || {};
+  const errors = {};
+  if (typeof b.currentPassword !== 'string' || !b.currentPassword) {
+    errors.currentPassword = 'กรุณากรอกรหัสผ่านปัจจุบัน';
+  }
+  if (typeof b.newPassword !== 'string' || !PASSWORD_RE.test(b.newPassword)) {
+    errors.newPassword = 'รหัสผ่านใหม่อย่างน้อย 8 ตัวอักษร ผสมตัวอักษรและตัวเลข';
+  } else if (b.newPassword === b.currentPassword) {
+    errors.newPassword = 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม';
+  }
+  if (b.confirmPassword !== b.newPassword) errors.confirmPassword = 'รหัสผ่านทั้งสองช่องไม่ตรงกัน';
+  if (Object.keys(errors).length) throw AppError.badRequest('กรุณาตรวจสอบข้อมูลที่กรอก', errors);
+  return { currentPassword: b.currentPassword, newPassword: b.newPassword };
+}
+
+module.exports = { validateRegister, validateLogin, validateChangePassword, usernameFromEmail, PASSWORD_RE, USERNAME_RE };

@@ -8,6 +8,7 @@ router.use(requireAuth);
 
 router.get('/', a(ProfileController.get));
 router.patch('/', a(ProfileController.update));
+router.patch('/password', a(ProfileController.changePassword));
 router.post('/avatar', imageUpload('avatars'), a(ProfileController.uploadAvatar));
 router.get('/recipes', a(ProfileController.myRecipes));
 
