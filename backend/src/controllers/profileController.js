@@ -4,6 +4,9 @@ const RecipeModel = require('../models/recipeModel');
 const { parsePaging } = require('../validators/helpers');
 const { publicRecipe, paginated } = require('../utils/serialize');
 const { removeUploadedFile } = require('../middleware/upload');
+const { signToken } = require('../middleware/auth');
+const { hashPassword, verifyPassword } = require('../utils/password');
+const { validateChangePassword } = require('../validators/authValidator');
 
 const ProfileController = {
   /** GET /api/profile — screen 17 header */
@@ -38,6 +41,23 @@ const ProfileController = {
 
     const user = await UserModel.updateProfile(req.user.id, changes);
     res.json({ data: { user } });
+  },
+
+  /**
+   * PATCH /api/profile/password
+   * Body: { currentPassword, newPassword, confirmPassword }
+   * Wrong current password -> 400 (not 401, so the app doesn't log the user out).
+   * On success every old token stops working (token_version + 1) and a fresh
+   * token is returned so this device stays logged in.
+   */
+  async changePassword(req, res) {
+    const { currentPassword, newPassword } = validateChangePassword(req.body);
+    const row = await UserModel.findAuthById(req.user.id);
+    if (!(await verifyPassword(row.password_hash, currentPassword))) {
+      throw AppError.badRequest('รหัสผ่านปัจจุบันไม่ถูกต้อง', { currentPassword: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' });
+    }
+    const version = await UserModel.updatePassword(req.user.id, await hashPassword(newPassword));
+    res.json({ data: { message: 'เปลี่ยนรหัสผ่านแล้ว', token: signToken(req.user, version), user: req.user } });
   },
 
   /** POST /api/profile/avatar — multipart field "image" */

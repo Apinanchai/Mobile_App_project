@@ -69,7 +69,36 @@ describe('POST /api/auth/register', () => {
   });
 });
 
+describe('register with email only (Flutter form)', () => {
+  test('username is generated from the email, and a clash gets a number', async () => {
+    const body = (email) => ({ email, displayName: 'C', password: 'abc12345', confirmPassword: 'abc12345', acceptTerms: true });
+    const a = await api().post('/api/auth/register').send(body('newcook@gmail.com'));
+    expect(a.status).toBe(201);
+    expect(a.body.data.user.username).toBe('newcook');
+    const b = await api().post('/api/auth/register').send(body('chanan@gmail.com')); // "chanan" is taken
+    expect(b.body.data.user.username).toBe('chanan2');
+  });
+});
+
 describe('POST /api/auth/login', () => {
+  test('logs in with email (what the Flutter app sends)', async () => {
+    const res = await api().post('/api/auth/login').send({ email: 'CHANAN@lamduan.mfu.ac.th', password: 'Password123' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.username).toBe('chanan');
+  });
+
+  test('email typed into the username field also works', async () => {
+    const res = await api().post('/api/auth/login').send({ username: 'admin@lamduan.mfu.ac.th', password: 'Password123' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.role).toBe('admin');
+  });
+
+  test('wrong password by email gives the same generic 401', async () => {
+    const res = await api().post('/api/auth/login').send({ email: 'chanan@lamduan.mfu.ac.th', password: 'Wrong12345' });
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
   test('logs in with username + password', async () => {
     const res = await api().post('/api/auth/login').send({ username: 'chanan', password: 'Password123' });
     expect(res.status).toBe(200);
@@ -136,5 +165,41 @@ describe('GET /api/auth/me & logout', () => {
     const token = await tokenFor('meepooh');
     const res = await api().post('/api/auth/logout').set(auth(token));
     expect(res.status).toBe(200);
+  });
+});
+
+describe('logout really ends the session (token_version)', () => {
+  test('after logout the same token gets 401 TOKEN_REVOKED', async () => {
+    const token = await tokenFor('not');
+    expect((await api().get('/api/auth/me').set(auth(token))).status).toBe(200);
+    expect((await api().post('/api/auth/logout').set(auth(token))).status).toBe(200);
+    const res = await api().get('/api/auth/me').set(auth(token));
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('TOKEN_REVOKED');
+  });
+
+  test('logout also ends sessions on other devices of the same account', async () => {
+    const phone = await tokenFor('flim');
+    const tablet = await tokenFor('flim');
+    await api().post('/api/auth/logout').set(auth(phone));
+    expect((await api().get('/api/auth/me').set(auth(tablet))).status).toBe(401);
+  });
+
+  test('logging in again gives a working token', async () => {
+    const token = await tokenFor('not');
+    expect((await api().get('/api/auth/me').set(auth(token))).status).toBe(200);
+  });
+
+  test('other users are not affected', async () => {
+    const meepooh = await tokenFor('meepooh');
+    await api().post('/api/auth/logout').set(auth(await tokenFor('benz')));
+    expect((await api().get('/api/auth/me').set(auth(meepooh))).status).toBe(200);
+  });
+
+  test('a token without a version (old format) is rejected', async () => {
+    const jwt = require('jsonwebtoken');
+    const legacy = jwt.sign({ sub: '2', role: 'user' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    const res = await api().get('/api/auth/me').set(auth(legacy));
+    expect(res.status).toBe(401);
   });
 });

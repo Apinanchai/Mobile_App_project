@@ -4,8 +4,12 @@ const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const UserModel = require('../models/userModel');
 
-function signToken(user) {
-  return jwt.sign({ sub: String(user.id), role: user.role }, env.jwt.secret, {
+/**
+ * `ver` = the user's token_version at login time. Logout / password change bump
+ * the number in the DB, so every token carrying the old number stops working.
+ */
+function signToken(user, tokenVersion = 0) {
+  return jwt.sign({ sub: String(user.id), role: user.role, ver: tokenVersion }, env.jwt.secret, {
     algorithm: 'HS256',
     expiresIn: env.jwt.expiresIn,
   });
@@ -13,8 +17,8 @@ function signToken(user) {
 
 /**
  * Verifies the Bearer token, then re-loads the user from the DB so that
- * role changes / deleted accounts take effect immediately (we never trust
- * the role inside an old token on its own).
+ * role changes / deleted accounts / logouts take effect immediately
+ * (we never trust the role inside an old token on its own).
  */
 const requireAuth = asyncHandler(async (req, res, next) => {
   const header = req.headers.authorization || '';
@@ -31,10 +35,13 @@ const requireAuth = asyncHandler(async (req, res, next) => {
     throw AppError.unauthorized('โทเค็นไม่ถูกต้อง กรุณาเข้าสู่ระบบอีกครั้ง', 'INVALID_TOKEN');
   }
 
-  const user = await UserModel.findById(Number(payload.sub));
-  if (!user) throw AppError.unauthorized('ไม่พบบัญชีผู้ใช้ กรุณาเข้าสู่ระบบอีกครั้ง', 'INVALID_TOKEN');
+  const row = await UserModel.findAuthById(Number(payload.sub));
+  if (!row) throw AppError.unauthorized('ไม่พบบัญชีผู้ใช้ กรุณาเข้าสู่ระบบอีกครั้ง', 'INVALID_TOKEN');
+  if (payload.ver !== row.token_version) {
+    throw AppError.unauthorized('ออกจากระบบแล้ว กรุณาเข้าสู่ระบบอีกครั้ง', 'TOKEN_REVOKED');
+  }
 
-  req.user = user;
+  req.user = UserModel.toUser(row);
   next();
 });
 

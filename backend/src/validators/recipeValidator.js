@@ -19,6 +19,13 @@ function validateRecipe(body) {
     .number('costBaht', { required: true, min: 0, max: 10000, label: 'งบต่อที่ (บาท)' })
     .int('servings', { required: true, min: 1, max: 50, label: 'จำนวนที่' });
 
+  // isEasy: optional "ทำง่าย" tag (true / false / "true" / "false"), default false
+  const easy = b.isEasy;
+  if (easy === undefined || easy === null || easy === '') c.out.isEasy = false;
+  else if (easy === true || easy === 'true' || easy === 1) c.out.isEasy = true;
+  else if (easy === false || easy === 'false' || easy === 0) c.out.isEasy = false;
+  else c.fail('isEasy', 'ค่า "ทำง่าย" ต้องเป็น true หรือ false');
+
   // equipmentIds: at least one main appliance
   const eq = b.equipmentIds;
   if (!Array.isArray(eq) || eq.length === 0) {

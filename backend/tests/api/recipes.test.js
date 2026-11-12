@@ -63,6 +63,19 @@ describe('GET /api/recipes (feed / search / filter)', () => {
     expect(res.body.data.map((r) => r.title)).toEqual(['ข้าวไข่ดาวน้ำ']);
   });
 
+  test('sort=cost_desc / time_desc order from high to low', async () => {
+    const c = (await api().get('/api/recipes?sort=cost_desc').set(auth(chanan))).body.data.map((r) => r.costBaht);
+    expect(c).toEqual([...c].sort((a, b) => b - a));
+    const t = (await api().get('/api/recipes?sort=time_desc').set(auth(chanan))).body.data.map((r) => r.cookTimeMin);
+    expect(t).toEqual([...t].sort((a, b) => b - a));
+  });
+
+  test('easy=true shows only recipes tagged "ทำง่าย"', async () => {
+    const res = await api().get('/api/recipes?easy=true').set(auth(chanan));
+    expect(res.body.pagination.total).toBe(3);
+    expect(res.body.data.every((r) => r.isEasy)).toBe(true);
+  });
+
   test('sort=cost orders cheapest first', async () => {
     const res = await api().get('/api/recipes?sort=cost').set(auth(chanan));
     const costs = res.body.data.map((r) => r.costBaht);
@@ -126,6 +139,16 @@ describe('POST /api/recipes (create)', () => {
     const res = await api().get('/api/recipes').set(auth(meepooh));
     expect(res.body.data[0].id).toBe(createdId);
     expect(res.body.data[0].isOwner).toBe(false);
+  });
+
+  test('isEasy and the new category "เครื่องดื่ม" / equipment "กระทะ" are saved', async () => {
+    const res = await api().post('/api/recipes').set(auth(chanan))
+      .send(recipePayload({ title: 'ชาไทยเย็น', categoryId: 4, equipmentIds: [5], isEasy: true }));
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({
+      isEasy: true, category: { code: 'drink', name: 'เครื่องดื่ม' }, equipment: [{ code: 'pan', name: 'กระทะ' }],
+      likeCount: 0, isLiked: false, commentCount: 0,
+    });
   });
 
   test('ignores authorId sent by the client', async () => {
@@ -239,11 +262,16 @@ describe('POST /api/recipes/:id/image', () => {
     const res = await api().post('/api/recipes/3/image').set(auth(chanan))
       .attach('image', PNG, { filename: 'food.png', contentType: 'image/png' });
     expect(res.status).toBe(200);
-    expect(res.body.data.imageUrl).toMatch(/^\/uploads\/recipes\/.+\.png$/);
-    const file = await api().get(res.body.data.imageUrl);
+    // full URL so the app can use Image.network() directly
+    expect(res.body.data.imageUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/uploads\/recipes\/.+\.png$/);
+    const file = await api().get(new URL(res.body.data.imageUrl).pathname);
     expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toBe('image/png');
     const detail = await api().get('/api/recipes/3').set(auth(chanan));
-    expect(detail.body.data.imageUrl).toBe(res.body.data.imageUrl);
+    expect(new URL(detail.body.data.imageUrl).pathname).toBe(new URL(res.body.data.imageUrl).pathname);
+    // the database keeps only the path
+    const [[row]] = await pool.query('SELECT image_url FROM recipes WHERE id = 3');
+    expect(row.image_url).toMatch(/^\/uploads\/recipes\/.+\.png$/);
   });
 
   test('rejects a non-image even if it claims to be a JPG', async () => {
@@ -264,6 +292,11 @@ describe('POST /api/recipes/:id/image', () => {
     const res = await api().post('/api/recipes/3/image').set(auth(meepooh))
       .attach('image', PNG, { filename: 'food.png', contentType: 'image/png' });
     expect(res.status).toBe(403);
+  });
+
+  test('image URL follows the address the app used (emulator / phone)', async () => {
+    const res = await api().get('/api/recipes/3').set(auth(chanan)).set('Host', '10.0.2.2:3000');
+    expect(res.body.data.imageUrl).toMatch(/^http:\/\/10\.0\.2\.2:3000\/uploads\/recipes\//);
   });
 
   test('owner can remove the image', async () => {

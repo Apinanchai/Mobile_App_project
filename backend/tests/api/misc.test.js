@@ -11,8 +11,8 @@ test('GET /api/health', async () => {
 test('GET /api/lookups returns categories and equipment', async () => {
   const res = await api().get('/api/lookups');
   expect(res.status).toBe(200);
-  expect(res.body.data.categories.map((c) => c.code)).toEqual(['rice', 'noodles', 'snack']);
-  expect(res.body.data.equipment.map((e) => e.code)).toEqual(['microwave', 'rice_cooker', 'electric_pot', 'no_heat']);
+  expect(res.body.data.categories.map((c) => c.code)).toEqual(['rice', 'noodles', 'snack', 'drink']);
+  expect(res.body.data.equipment.map((e) => e.code)).toEqual(['microwave', 'rice_cooker', 'electric_pot', 'no_heat', 'pan']);
 });
 
 test('unknown route returns JSON 404', async () => {

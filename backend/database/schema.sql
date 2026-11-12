@@ -8,6 +8,10 @@
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS reports;
+DROP TABLE IF EXISTS comment_likes;
+DROP TABLE IF EXISTS comments;
+DROP TABLE IF EXISTS recipe_likes;
 DROP TABLE IF EXISTS recipe_deletion_logs;
 DROP TABLE IF EXISTS favorites;
 DROP TABLE IF EXISTS recipe_steps;
@@ -32,6 +36,7 @@ CREATE TABLE users (
   bio            VARCHAR(160) NULL,
   avatar_url     VARCHAR(255) NULL,
   role           ENUM('user','admin') NOT NULL DEFAULT 'user',
+  token_version  INT UNSIGNED NOT NULL DEFAULT 0,   -- +1 on logout / password change -> old JWTs stop working
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_username (username),
@@ -71,9 +76,11 @@ CREATE TABLE recipes (
   cost_baht        DECIMAL(7,2) UNSIGNED NOT NULL,
   servings         TINYINT UNSIGNED NOT NULL DEFAULT 1,
   tip              VARCHAR(255) NULL,
+  is_easy          TINYINT(1) NOT NULL DEFAULT 0,  -- ป้าย "ทำง่าย"
   created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY idx_recipes_author (author_id),
+  KEY idx_recipes_easy (is_easy),
   KEY idx_recipes_category (category_id),
   KEY idx_recipes_cost (cost_baht),
   KEY idx_recipes_time (cook_time_min),
@@ -144,4 +151,79 @@ CREATE TABLE recipe_deletion_logs (
   KEY idx_rdl_deleted (deleted_at),
   CONSTRAINT fk_rdl_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT fk_rdl_admin FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- Likes on recipes (one per user per recipe)
+-- ---------------------------------------------------------------------
+CREATE TABLE recipe_likes (
+  user_id     INT UNSIGNED NOT NULL,
+  recipe_id   INT UNSIGNED NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, recipe_id),
+  KEY idx_rl_recipe (recipe_id),
+  CONSTRAINT fk_rl_user   FOREIGN KEY (user_id)   REFERENCES users(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_rl_recipe FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- Comments with nested replies (parent_id -> comments.id, any depth).
+-- reply_to_user_id = whose comment this reply answers ("ตอบกลับ @ชื่อ").
+-- Deleting a comment deletes its whole reply thread.
+-- ---------------------------------------------------------------------
+CREATE TABLE comments (
+  id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  recipe_id         INT UNSIGNED NOT NULL,
+  user_id           INT UNSIGNED NOT NULL,
+  parent_id         INT UNSIGNED NULL,
+  reply_to_user_id  INT UNSIGNED NULL,
+  body              VARCHAR(500) NOT NULL,
+  is_edited         TINYINT(1) NOT NULL DEFAULT 0,
+  created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_comments_recipe (recipe_id, created_at),
+  KEY idx_comments_parent (parent_id),
+  CONSTRAINT fk_comments_recipe   FOREIGN KEY (recipe_id)        REFERENCES recipes(id)  ON DELETE CASCADE,
+  CONSTRAINT fk_comments_user     FOREIGN KEY (user_id)          REFERENCES users(id)    ON DELETE CASCADE,
+  CONSTRAINT fk_comments_parent   FOREIGN KEY (parent_id)        REFERENCES comments(id) ON DELETE CASCADE,
+  CONSTRAINT fk_comments_reply_to FOREIGN KEY (reply_to_user_id) REFERENCES users(id)    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE comment_likes (
+  user_id     INT UNSIGNED NOT NULL,
+  comment_id  INT UNSIGNED NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, comment_id),
+  KEY idx_cl_comment (comment_id),
+  CONSTRAINT fk_cl_user    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
+  CONSTRAINT fk_cl_comment FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- Problem reports sent to admins ("แจ้งปัญหาถึง Admin").
+-- Links to the reported recipe / comment / user are optional and become
+-- NULL if that item is later deleted, so the report history stays.
+-- ---------------------------------------------------------------------
+CREATE TABLE reports (
+  id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  reporter_id       INT UNSIGNED NULL,
+  category          ENUM('recipe','comment','user','bug','other') NOT NULL,
+  subject           VARCHAR(120) NULL,           -- ชื่อสูตร / ชื่อผู้ใช้ / หัวข้อ
+  detail            VARCHAR(1000) NOT NULL,
+  recipe_id         INT UNSIGNED NULL,
+  comment_id        INT UNSIGNED NULL,
+  reported_user_id  INT UNSIGNED NULL,
+  status            ENUM('open','resolved') NOT NULL DEFAULT 'open',
+  admin_reply       VARCHAR(500) NULL,
+  handled_by        INT UNSIGNED NULL,
+  resolved_at       TIMESTAMP NULL,
+  created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_reports_status (status, created_at),
+  KEY idx_reports_reporter (reporter_id),
+  CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id)      REFERENCES users(id)    ON DELETE SET NULL,
+  CONSTRAINT fk_reports_recipe   FOREIGN KEY (recipe_id)        REFERENCES recipes(id)  ON DELETE SET NULL,
+  CONSTRAINT fk_reports_comment  FOREIGN KEY (comment_id)       REFERENCES comments(id) ON DELETE SET NULL,
+  CONSTRAINT fk_reports_user     FOREIGN KEY (reported_user_id) REFERENCES users(id)    ON DELETE SET NULL,
+  CONSTRAINT fk_reports_handler  FOREIGN KEY (handled_by)       REFERENCES users(id)    ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

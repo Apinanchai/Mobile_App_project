@@ -120,8 +120,8 @@ describe('users & roles (screen 29)', () => {
     // "admin" is the only admin in the seed data. Through the API the only way to target
     // the last admin is a self-change (blocked above); the model-level LAST_ADMIN guard
     // also protects against two admins demoting each other at the same moment.
-    const UserModel = require('../src/models/userModel');
-    const { withTransaction } = require('../src/config/db');
+    const UserModel = require('../../src/models/userModel');
+    const { withTransaction } = require('../../src/config/db');
     const result = await withTransaction((conn) => UserModel.changeRole(conn, 1, 'user'));
     expect(result).toEqual({ error: 'LAST_ADMIN' });
     const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'");

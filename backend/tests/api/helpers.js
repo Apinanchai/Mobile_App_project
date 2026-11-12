@@ -1,7 +1,7 @@
 const request = require('supertest');
-const app = require('../src/app');
-const { pool } = require('../src/config/db');
-const { setupDatabase } = require('../scripts/db-setup');
+const app = require('../../src/app');
+const { pool } = require('../../src/config/db');
+const { setupDatabase } = require('../../scripts/db-setup');
 
 const api = () => request(app);
 

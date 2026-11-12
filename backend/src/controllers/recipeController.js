@@ -7,7 +7,7 @@ const { parseId, parseIdList, parsePaging } = require('../validators/helpers');
 const { publicRecipe, paginated } = require('../utils/serialize');
 const { removeUploadedFile } = require('../middleware/upload');
 
-const SORT_VALUES = ['latest', 'relevance', 'cost', 'time'];
+const SORT_VALUES = ['latest', 'relevance', 'cost', 'cost_desc', 'time', 'time_desc', 'popular'];
 
 /** Shared query-string parsing for every recipe list endpoint. */
 function parseListQuery(query) {
@@ -20,6 +20,7 @@ function parseListQuery(query) {
     categoryId: num(query.category),
     maxCost: num(query.maxCost),
     maxTime: num(query.maxTime),
+    easy: query.easy === 'true' || query.easy === '1' ? true : undefined,
     sort,
   };
 }
