@@ -2,6 +2,7 @@ const AppError = require('../utils/AppError');
 const RecipeModel = require('../models/recipeModel');
 const CommentModel = require('../models/commentModel');
 const LikeModel = require('../models/likeModel');
+const NotificationModel = require('../models/notificationModel');
 const { parseId } = require('../validators/helpers');
 
 const MAX_COMMENT = 500;
@@ -25,6 +26,36 @@ async function mustFindComment(id) {
   const comment = await CommentModel.findOwnership(id);
   if (!comment) throw AppError.notFound('ไม่พบความคิดเห็นนี้');
   return comment;
+}
+
+/**
+ * New comment → notify the recipe owner (recipe_comment) and, for a reply,
+ * the person being answered (comment_reply). Nobody is notified twice or
+ * about their own comment (NotificationModel.create skips self).
+ */
+async function notifyNewComment({ recipe, commentId, actorId, replyToUserId, text }) {
+  if (replyToUserId) {
+    await NotificationModel.create({
+      userId: replyToUserId,
+      type: 'comment_reply',
+      title: 'มีคนตอบกลับความคิดเห็นของคุณ',
+      message: text,
+      actorId,
+      recipeId: recipe.id,
+      commentId,
+    });
+  }
+  if (recipe.author_id !== replyToUserId) {
+    await NotificationModel.create({
+      userId: recipe.author_id,
+      type: 'recipe_comment',
+      title: `มีความคิดเห็นใหม่ในสูตร "${recipe.title}"`,
+      message: text,
+      actorId,
+      recipeId: recipe.id,
+      commentId,
+    });
+  }
 }
 
 const SocialController = {
@@ -66,7 +97,7 @@ const SocialController = {
   async addComment(req, res) {
     const recipeId = parseId(req.params.id);
     const text = validateText(req.body);
-    await mustFindRecipe(recipeId);
+    const recipe = await mustFindRecipe(recipeId);
 
     let parentId = null;
     let replyToUserId = null;
@@ -81,6 +112,7 @@ const SocialController = {
     }
 
     const id = await CommentModel.create({ recipeId, userId: req.user.id, parentId, replyToUserId, text });
+    await notifyNewComment({ recipe, commentId: id, actorId: req.user.id, replyToUserId, text });
     const comment = await CommentModel.findById(id, req.user.id);
     res.status(201).json({ data: { ...comment, replies: [] } });
   },
@@ -103,6 +135,18 @@ const SocialController = {
       throw AppError.forbidden('ลบได้เฉพาะความคิดเห็นของตัวเอง');
     }
     const deletedCount = await CommentModel.remove(id);
+    if (comment.user_id !== req.user.id) {
+      // admin removed someone else's comment → tell the author
+      await NotificationModel.create({
+        userId: comment.user_id,
+        type: 'comment_deleted',
+        title: 'ความคิดเห็นของคุณถูกลบโดยผู้ดูแลระบบ',
+        message: comment.body,
+        actorId: req.user.id,
+        recipeId: comment.recipe_id,
+        commentId: id,
+      });
+    }
     res.json({ data: { deletedCommentId: id, deletedCount } });
   },
 

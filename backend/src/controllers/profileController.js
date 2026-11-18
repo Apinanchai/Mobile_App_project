@@ -68,6 +68,14 @@ const ProfileController = {
     res.json({ data: { user } });
   },
 
+  /** DELETE /api/profile/avatar — back to the letter avatar */
+  async removeAvatar(req, res) {
+    const old = req.user.avatarUrl;
+    const user = await UserModel.setAvatar(req.user.id, null);
+    removeUploadedFile(old);
+    res.json({ data: { user } });
+  },
+
   /** GET /api/profile/recipes — "สูตรของฉัน" tab */
   async myRecipes(req, res) {
     const paging = parsePaging(req.query);

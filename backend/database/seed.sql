@@ -99,3 +99,12 @@ INSERT INTO comment_likes (user_id, comment_id) VALUES
 INSERT INTO reports (reporter_id, category, subject, detail, recipe_id, status, admin_reply, handled_by, resolved_at, created_at) VALUES
   (5, 'recipe', 'เต้าหู้ซีอิ๊วง่าย ๆ', 'ขั้นตอนไม่ครบ ไม่บอกว่าต้องต้มนานเท่าไหร่', 6, 'open', NULL, NULL, NULL, '2026-11-01 10:00:00'),
   (6, 'bug', NULL, 'กดบันทึกสูตรโปรดแล้วบางครั้งไม่ขึ้นในหน้าบันทึก', NULL, 'resolved', 'แก้ไขแล้วในเวอร์ชันล่าสุด ขอบคุณที่แจ้งครับ', 1, '2026-11-02 09:00:00', '2026-11-01 20:00:00');
+
+-- Notifications that match the seeded comments / reports above
+INSERT INTO notifications (user_id, type, title, message, actor_id, recipe_id, comment_id, report_id, is_read, created_at) VALUES
+  (3, 'recipe_comment',  'มีความคิดเห็นใหม่ในสูตร "ข้าวไข่ข้นไมโครเวฟ"', 'ทำตามแล้วอร่อยมาก ไข่นุ่มจริง ๆ', 2, 1, 1, NULL, 1, '2026-10-29 08:00:00'),
+  (2, 'comment_reply',   'มีคนตอบกลับความคิดเห็นของคุณ', 'ดีใจที่ชอบนะ ลองโรยพริกไทยเพิ่มก็อร่อย', 3, 1, 2, NULL, 1, '2026-10-29 09:00:00'),
+  (3, 'comment_reply',   'มีคนตอบกลับความคิดเห็นของคุณ', 'ได้เลย พรุ่งนี้จะลองดู', 2, 1, 3, NULL, 0, '2026-10-29 10:00:00'),
+  (3, 'recipe_comment',  'มีความคิดเห็นใหม่ในสูตร "ข้าวไข่ข้นไมโครเวฟ"', 'ไมโครเวฟหอผมไฟแรงกว่า ลดเหลือ 30 วินาทีพอดีเลย', 5, 1, 4, NULL, 0, '2026-10-30 12:00:00'),
+  (2, 'recipe_comment',  'มีความคิดเห็นใหม่ในสูตร "ข้าวไข่ข้นนมสด"', 'ใส่ชีสเพิ่มได้ไหมครับ', 4, 2, 5, NULL, 0, '2026-10-31 18:00:00'),
+  (6, 'report_resolved', 'Admin จัดการเรื่องที่คุณแจ้งแล้ว', 'แก้ไขแล้วในเวอร์ชันล่าสุด ขอบคุณที่แจ้งครับ', 1, NULL, NULL, 2, 0, '2026-11-02 09:00:00');

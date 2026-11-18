@@ -12,6 +12,7 @@ const REQUIRED_COLUMNS = [
   ['users', 'token_version'],
   ['recipes', 'is_easy'],
   ['comments', 'body'],
+  ['notifications', 'is_read'],
   ['reports', 'status'],
 ];
 

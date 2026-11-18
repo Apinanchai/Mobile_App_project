@@ -61,14 +61,16 @@ describe('validateRegister', () => {
     expect(detailsOf(() => validateRegister({ ...ok, confirmPassword: 'abc99999' }))).toHaveProperty('confirmPassword');
   });
 
-  test('acceptTerms must be exactly true', () => {
+  test('acceptTerms is optional, but if sent it must be exactly true', () => {
     expect(detailsOf(() => validateRegister({ ...ok, acceptTerms: 'yes' }))).toHaveProperty('acceptTerms');
+    const { acceptTerms, ...noTerms } = ok;
+    expect(() => validateRegister(noTerms)).not.toThrow();
   });
 
   test('reports every bad field at once (username is optional)', () => {
     const d = detailsOf(() => validateRegister({}));
     expect(Object.keys(d).sort()).toEqual(
-      ['acceptTerms', 'displayName', 'email', 'password'].sort()
+      ['displayName', 'email', 'password'].sort()
     );
   });
 

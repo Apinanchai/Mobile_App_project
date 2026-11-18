@@ -14,6 +14,7 @@ jest.mock('../../src/models/commentModel', () => {
   };
 });
 jest.mock('../../src/models/likeModel');
+jest.mock('../../src/models/notificationModel', () => ({ create: jest.fn() }));
 jest.mock('../../src/models/userModel');
 jest.mock('../../src/models/reportModel', () => {
   const actual = jest.requireActual('../../src/models/reportModel');
@@ -35,6 +36,7 @@ const CommentModel = require('../../src/models/commentModel');
 const LikeModel = require('../../src/models/likeModel');
 const UserModel = require('../../src/models/userModel');
 const ReportModel = require('../../src/models/reportModel');
+const NotificationModel = require('../../src/models/notificationModel');
 const Social = require('../../src/controllers/socialController');
 const Reports = require('../../src/controllers/reportController');
 
@@ -121,6 +123,17 @@ describe('comments', () => {
     const res = fakeRes();
     await Social.deleteComment({ user: admin, params: { id: '1' } }, res);
     expect(res.json).toHaveBeenCalledWith({ data: { deletedCommentId: 1, deletedCount: 3 } });
+    expect(NotificationModel.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 3, type: 'comment_deleted' }));
+  });
+
+  test('reply notifies the person answered and the recipe owner', async () => {
+    RecipeModel.findOwnership.mockResolvedValue({ id: 1, author_id: 3, title: 'ข้าวไข่ข้น' });
+    CommentModel.findOwnership.mockResolvedValue({ id: 4, recipe_id: 1, user_id: 5 });
+    CommentModel.create.mockResolvedValue(11);
+    CommentModel.findById.mockResolvedValue({ id: 11 });
+    await Social.addComment({ user, params: { id: '1' }, body: { text: 'ตอบ', parentId: 4 } }, fakeRes());
+    expect(NotificationModel.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 5, type: 'comment_reply', commentId: 11 }));
+    expect(NotificationModel.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 3, type: 'recipe_comment', commentId: 11 }));
   });
 });
 
@@ -148,11 +161,30 @@ describe('reports', () => {
       .toMatchObject({ status: 400 });
   });
 
-  test('admin resolve records who handled it', async () => {
+  test('admin resolve records who handled it and notifies the reporter', async () => {
     ReportModel.update.mockResolvedValue(true);
-    ReportModel.findById.mockResolvedValue({ id: 1, status: 'resolved' });
+    ReportModel.findById
+      .mockResolvedValueOnce({ id: 1, status: 'open' })
+      .mockResolvedValueOnce({ id: 1, status: 'resolved', subject: 'สูตรผิด', adminReply: 'ลบแล้ว', reporter: { id: 5 }, recipe: null });
     await Reports.adminUpdate({ user: admin, params: { id: '1' }, body: { status: 'resolved', adminReply: 'ลบแล้ว' } }, fakeRes());
     expect(ReportModel.update).toHaveBeenCalledWith(1, { status: 'resolved', adminReply: 'ลบแล้ว' }, 1);
+    expect(NotificationModel.create).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 5, type: 'report_resolved', reportId: 1, message: 'ลบแล้ว',
+    }));
+  });
+
+  test('a resolved report cannot be changed or reopened (409)', async () => {
+    ReportModel.findById.mockResolvedValue({ id: 1, status: 'resolved' });
+    const err = await fail(Reports.adminUpdate({ user: admin, params: { id: '1' }, body: { status: 'open' } }, fakeRes()));
+    expect(err).toMatchObject({ status: 409, code: 'REPORT_RESOLVED' });
+    expect(ReportModel.update).not.toHaveBeenCalled();
+  });
+
+  test('create: cannot report your own recipe', async () => {
+    RecipeModel.findOwnership.mockResolvedValue({ id: 3, author_id: user.id });
+    const err = await fail(Reports.create({ user, body: { category: 'recipe', detail: 'abcdef', recipeId: 3 } }, fakeRes()));
+    expect(err).toMatchObject({ status: 400, details: { recipeId: expect.any(String) } });
+    expect(ReportModel.create).not.toHaveBeenCalled();
   });
 
   test('admin delete: 404 when it does not exist, 204 when it does', async () => {

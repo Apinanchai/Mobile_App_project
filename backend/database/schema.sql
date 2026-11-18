@@ -8,6 +8,7 @@
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS reports;
 DROP TABLE IF EXISTS comment_likes;
 DROP TABLE IF EXISTS comments;
@@ -226,4 +227,31 @@ CREATE TABLE reports (
   CONSTRAINT fk_reports_comment  FOREIGN KEY (comment_id)       REFERENCES comments(id) ON DELETE SET NULL,
   CONSTRAINT fk_reports_user     FOREIGN KEY (reported_user_id) REFERENCES users(id)    ON DELETE SET NULL,
   CONSTRAINT fk_reports_handler  FOREIGN KEY (handled_by)       REFERENCES users(id)    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- In-app notifications (กระดิ่งแจ้งเตือนหน้า Home)
+-- type: recipe_deleted   = admin ลบสูตรของเรา (message มีเหตุผล)
+--       report_resolved  = admin จัดการเรื่องที่เราแจ้งแล้ว (message = คำตอบ admin)
+--       recipe_comment   = มีคนแสดงความคิดเห็นในสูตรของเรา
+--       comment_reply    = มีคนตอบกลับความคิดเห็นของเรา
+--       comment_deleted  = admin ลบความคิดเห็นของเรา
+-- recipe_id / comment_id / report_id are plain ids (no FK) so the
+-- notification stays even after that item is deleted.
+-- ---------------------------------------------------------------------
+CREATE TABLE notifications (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT UNSIGNED NOT NULL,
+  type        ENUM('recipe_deleted','report_resolved','recipe_comment','comment_reply','comment_deleted') NOT NULL,
+  title       VARCHAR(120) NOT NULL,
+  message     VARCHAR(500) NULL,
+  actor_id    INT UNSIGNED NULL,
+  recipe_id   INT UNSIGNED NULL,
+  comment_id  INT UNSIGNED NULL,
+  report_id   INT UNSIGNED NULL,
+  is_read     TINYINT(1) NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_notif_user (user_id, is_read, created_at),
+  CONSTRAINT fk_notif_user  FOREIGN KEY (user_id)  REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_notif_actor FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -55,6 +55,13 @@ describe('profile (screens 17, 18)', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.user.avatarUrl).toMatch(/^http:\/\/.+\/uploads\/avatars\/.+\.png$/);
   });
+
+  test('remove avatar → avatarUrl back to null', async () => {
+    const res = await api().delete('/api/profile/avatar').set(auth(chanan));
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.avatarUrl).toBeNull();
+    expect((await api().get('/api/profile').set(auth(chanan))).body.data.user.avatarUrl).toBeNull();
+  });
 });
 
 describe('change password (PATCH /api/profile/password)', () => {

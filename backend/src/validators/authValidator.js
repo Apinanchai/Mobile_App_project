@@ -28,7 +28,11 @@ function validateRegister(body) {
     });
 
   if (b.confirmPassword !== b.password) c.fail('confirmPassword', 'รหัสผ่านทั้งสองช่องไม่ตรงกัน');
-  if (b.acceptTerms !== true) c.fail('acceptTerms', 'กรุณายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว');
+  // The Flutter register screen has no terms checkbox, so acceptTerms is optional.
+  // If the app sends it, it must be true.
+  if (b.acceptTerms !== undefined && b.acceptTerms !== true) {
+    c.fail('acceptTerms', 'กรุณายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว');
+  }
 
   return c.done();
 }

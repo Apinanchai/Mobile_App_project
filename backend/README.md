@@ -96,7 +96,7 @@ postman/        Postman collection
 | 401 | `INVALID_CREDENTIALS` | username หรือรหัสผ่านผิด (ข้อความเดียวกันทั้งสองกรณี) |
 | 403 | `FORBIDDEN` | ไม่ใช่เจ้าของสูตร / ไม่ใช่ admin |
 | 404 | `NOT_FOUND` | ไม่พบข้อมูล |
-| 409 | `ACCOUNT_EXISTS`, `LAST_ADMIN` | username/email ซ้ำ, ถอด admin คนสุดท้าย |
+| 409 | `ACCOUNT_EXISTS`, `LAST_ADMIN`, `REPORT_RESOLVED` | username/email ซ้ำ, ถอด admin คนสุดท้าย, แก้รายงานที่ปิดแล้ว |
 | 429 | `TOO_MANY_REQUESTS` | login/register เกิน 20 ครั้ง/15 นาที |
 
 ## Endpoints
@@ -112,7 +112,7 @@ postman/        Postman collection
 ### Auth
 | Method | Path | หน้า | Body / หมายเหตุ |
 |---|---|---|---|
-| POST | `/api/auth/register` | 03 | `{ email, displayName, password, confirmPassword, acceptTerms: true, username? }` → `201 { token, user }` · role = user เสมอ · **ไม่ส่ง username ก็ได้** ระบบสร้างจากอีเมลให้ (chanan@… → `chanan`, ถ้าซ้ำเป็น `chanan2`) |
+| POST | `/api/auth/register` | 03 | `{ email, displayName, password, confirmPassword, username?, acceptTerms? }` (acceptTerms ไม่บังคับ ถ้าส่งต้องเป็น true) → `201 { token, user }` · role = user เสมอ · **ไม่ส่ง username ก็ได้** ระบบสร้างจากอีเมลให้ (chanan@… → `chanan`, ถ้าซ้ำเป็น `chanan2`) |
 | POST | `/api/auth/login` | 02, 04 | `{ email, password }` **หรือ** `{ username, password }` → `{ token, user }` · ช่องเดียวพิมพ์ได้ทั้ง username และอีเมล |
 | POST | `/api/auth/logout` 🔒 | 19 | ยกเลิก token ที่เซิร์ฟเวอร์ (token ทุกเครื่องของบัญชีนี้ใช้ไม่ได้อีก) — แอปลบ token ที่เก็บไว้ด้วย |
 | GET | `/api/auth/me` 🔒 | เปิดแอป | คืน user ปัจจุบัน (ใช้เช็กว่า token ยังใช้ได้ + ดู role ว่าจะไปหน้า User หรือ Admin) |
@@ -221,8 +221,33 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | Method | Path | คำอธิบาย |
 |---|---|---|
 | GET | `/api/reports/categories` | 5 หมวด: `recipe` สูตรไม่เหมาะสม · `comment` ความคิดเห็นไม่เหมาะสม · `user` ผู้ใช้ไม่เหมาะสม · `bug` แอปมีปัญหา · `other` |
-| POST | `/api/reports` | `{ category, detail (≥5), subject?, recipeId?, commentId?, reportedUserId? }` → `201 report` |
+| POST | `/api/reports` | `{ category, detail (≥5), subject?, recipeId?, commentId?, reportedUserId? }` → `201 report` · รายงานสูตร/ความคิดเห็น/บัญชี**ของตัวเอง**ไม่ได้ (400) |
 | GET | `/api/reports/mine` | เรื่องที่ฉันแจ้ง พร้อม `status` (`open`/`resolved`) และ `adminReply` |
+
+### Notifications — กระดิ่งแจ้งเตือน 🔒
+| Method | Path | คำอธิบาย |
+|---|---|---|
+| GET | `/api/notifications` | ของฉัน ใหม่สุดก่อน · `?unread=true` เฉพาะที่ยังไม่อ่าน · `?page=&limit=` · มี `unreadCount` สำหรับตัวเลขบนกระดิ่ง |
+| GET | `/api/notifications/unread-count` | `{ count }` — เรียกตอนเปิดหน้า Home |
+| PATCH | `/api/notifications/:id/read` | อ่านแล้ว 1 รายการ |
+| PATCH | `/api/notifications/read-all` | อ่านทั้งหมด → `{ updated, unreadCount: 0 }` |
+| DELETE | `/api/notifications/:id` | ลบ 1 รายการ → 204 |
+
+ระบบสร้างให้อัตโนมัติ (ไม่แจ้งเตือนเรื่องที่ตัวเองทำ):
+
+| `type` | เกิดเมื่อ | `message` |
+|---|---|---|
+| `recipe_deleted` | admin ลบสูตรของเรา | `เหตุผล: …` ที่ admin เลือก/พิมพ์ |
+| `report_resolved` | admin กดจัดการเรื่องที่เราแจ้งเสร็จ | คำตอบของ admin |
+| `recipe_comment` | มีคนคอมเมนต์ในสูตรของเรา | ข้อความคอมเมนต์ |
+| `comment_reply` | มีคนตอบกลับคอมเมนต์ของเรา | ข้อความตอบกลับ |
+| `comment_deleted` | admin ลบคอมเมนต์ของเรา | ข้อความที่ถูกลบ |
+
+```json
+{ "id": 7, "type": "recipe_deleted", "title": "สูตร \"มาม่าต้มยำนมสด\" ถูกลบโดยผู้ดูแลระบบ",
+  "message": "เหตุผล: รูปภาพไม่ตรงกับสูตร", "actor": { "id": 1, "username": "admin", "displayName": "Admin", "avatarUrl": null },
+  "recipeId": 3, "commentId": null, "reportId": null, "isRead": false, "createdAt": "..." }
+```
 
 ### Profile 🔒
 | Method | Path | หน้า | คำอธิบาย |
@@ -231,6 +256,7 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | PATCH | `/api/profile` | 18 | `{ displayName?, bio? }` (bio ≤ 160) — แก้ username/email/role ไม่ได้ |
 | PATCH | `/api/profile/password` | 19 | `{ currentPassword, newPassword, confirmPassword }` → `{ token, user }` · รหัสเดิมผิดได้ **400** (ไม่ใช่ 401 แอปจะไม่เด้งออก) · สำเร็จแล้ว token เก่าทุกเครื่องใช้ไม่ได้ ให้แอปเก็บ token ใหม่ที่ได้กลับมา |
 | POST | `/api/profile/avatar` | 18 | multipart field `image` |
+| DELETE | `/api/profile/avatar` | 18 | ลบรูปโปรไฟล์ (กลับเป็นตัวอักษร) → `{ user }` |
 | GET | `/api/profile/recipes` | 17 | สูตรของฉัน |
 
 ### Admin 🔒 (role = admin เท่านั้น ไม่งั้นได้ 403)
@@ -239,18 +265,19 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | GET | `/api/admin/overview` | 26 | `{ totalRecipes, users: { all, user, admin }, latestRecipes }` |
 | GET | `/api/admin/recipes` | 27 | เหมือน `/recipes` + `author.email`, `author.role`, `pagination.totalAll` · `?author=<userId>` |
 | GET | `/api/admin/recipes/:id` | 28 | รายละเอียด + ข้อมูลเจ้าของ |
-| DELETE | `/api/admin/recipes/:id` | 28 | `{ reason: "duplicate" \| "not_food" \| "inappropriate" \| "other", note? }` → ลบ + บันทึก log |
+| DELETE | `/api/admin/recipes/:id` | 28 | `{ note?, reason?: "duplicate" \| "not_food" \| "inappropriate" \| "other" }` → ลบ + บันทึก log + แจ้งเตือนเจ้าของสูตร |
 | GET | `/api/admin/deletion-logs` | – | ประวัติการลบโดย admin |
 | GET | `/api/admin/users` | 29 | `?q=&role=user\|admin` · มี `counts`, `recipeCount`, `isCurrentUser` |
 | PATCH | `/api/admin/users/:id/role` | 29 | `{ role: "user" \| "admin" }` · เปลี่ยนบทบาทตัวเองไม่ได้ · ถอด admin คนสุดท้ายไม่ได้ |
-| GET | `/api/admin/reports` | เรื่องที่ผู้ใช้แจ้ง | `?status=open\|resolved&category=` · รอดำเนินการขึ้นก่อน · มี `counts { all, open, resolved }` และอีเมลผู้แจ้ง |
+| GET | `/api/admin/reports` | เรื่องที่ผู้ใช้แจ้ง | `?status=open\|resolved&category=` · รอดำเนินการขึ้นก่อน · มี `counts { all, open, resolved, byCategory: { recipe: {all,open,resolved}, comment, user, bug, other } }` และอีเมลผู้แจ้ง |
 | GET | `/api/admin/reports/:id` | รายละเอียดเรื่อง | รวมสูตร / ความคิดเห็น / ผู้ใช้ที่ถูกแจ้ง |
-| PATCH | `/api/admin/reports/:id` | ตอบกลับ / ปิด / เปิดเรื่อง | `{ adminReply?, status?: "resolved" \| "open" }` |
+| PATCH | `/api/admin/reports/:id` | ตอบกลับ / Complete | `{ adminReply?, status?: "resolved" }` · เรื่องที่ `resolved` แล้วแก้/เปิดใหม่ไม่ได้ → **409 `REPORT_RESOLVED`** · ตอน resolve ระบบแจ้งเตือนผู้แจ้ง |
 | DELETE | `/api/admin/reports/:id` | ลบรายการ | → 204 |
 | DELETE | `/api/comments/:id` | ลบความคิดเห็นที่ถูกแจ้ง | admin ลบความคิดเห็นของใครก็ได้ |
 
 `/api/admin/overview` มี `reports: { all, open, resolved }` สำหรับการ์ด "เรื่องที่ผู้ใช้แจ้ง" ในหน้าภาพรวม
-ลบสูตรของผู้อื่นยัง**ต้องส่ง `reason`** (`duplicate` · `not_food` · `inappropriate` · `other`) — ทีม Flutter ต้องเพิ่มช่องเลือกเหตุผลในหน้ายืนยันลบ
+ลบสูตรของผู้อื่น**ต้องมีเหตุผล**: ส่ง `note` (ข้อความที่ admin พิมพ์ในช่องกรอกเหตุผล ≤ 255 ตัว) และ/หรือ `reason` ที่เลือก — ถ้าไม่ส่ง `reason` จะถือเป็น `other` และต้องมี `note` · เจ้าของสูตรจะเห็นเหตุผลนี้ในการแจ้งเตือน
+`PATCH /api/admin/users/:id/role` และ `DELETE /api/admin/reports/:id` ยังอยู่ แต่ UI ตัดปุ่มออกแล้ว ไม่ต้องเรียก
 
 ## ความปลอดภัยที่ทำไว้
 
