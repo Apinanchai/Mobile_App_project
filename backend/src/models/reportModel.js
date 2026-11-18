@@ -95,10 +95,18 @@ const ReportModel = {
     return { total: Number(total), items: rows.map((r) => toReport(r, { forAdmin: true })) };
   },
 
+  /** Totals for the admin tabs, overall and per category (แยกประเภท report). */
   async counts() {
-    const [rows] = await pool.query(`SELECT status, COUNT(*) AS n FROM reports GROUP BY status`);
-    const out = { all: 0, open: 0, resolved: 0 };
-    rows.forEach((r) => { out[r.status] = Number(r.n); out.all += Number(r.n); });
+    const [rows] = await pool.query(`SELECT category, status, COUNT(*) AS n FROM reports GROUP BY category, status`);
+    const blank = () => ({ all: 0, open: 0, resolved: 0 });
+    const out = { ...blank(), byCategory: {} };
+    CATEGORY_KEYS.forEach((k) => { out.byCategory[k] = blank(); });
+    rows.forEach((r) => {
+      const n = Number(r.n);
+      out[r.status] += n; out.all += n;
+      const cat = out.byCategory[r.category] || (out.byCategory[r.category] = blank());
+      cat[r.status] += n; cat.all += n;
+    });
     return out;
   },
 

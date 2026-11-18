@@ -4,9 +4,11 @@ jest.mock('../../src/models/recipeModel');
 jest.mock('../../src/models/favoriteModel');
 jest.mock('../../src/models/deletionLogModel', () => ({
   REASONS: ['duplicate', 'not_food', 'inappropriate', 'other'],
+  reasonText: jest.requireActual('../../src/models/deletionLogModel').reasonText,
   create: jest.fn(),
   list: jest.fn(),
 }));
+jest.mock('../../src/models/notificationModel', () => ({ create: jest.fn() }));
 jest.mock('../../src/config/db', () => ({
   pool: { query: jest.fn() },
   withTransaction: jest.fn((fn) => fn({ /* fake connection */ })),
@@ -16,6 +18,7 @@ const UserModel = require('../../src/models/userModel');
 const RecipeModel = require('../../src/models/recipeModel');
 const FavoriteModel = require('../../src/models/favoriteModel');
 const DeletionLogModel = require('../../src/models/deletionLogModel');
+const NotificationModel = require('../../src/models/notificationModel');
 const { withTransaction } = require('../../src/config/db');
 const AuthController = require('../../src/controllers/authController');
 const AdminController = require('../../src/controllers/adminController');
@@ -133,9 +136,9 @@ describe('FavoriteController', () => {
 });
 
 describe('AdminController', () => {
-  test('deleteRecipe: reason is required (no DB work happens)', async () => {
-    const err = await AdminController.deleteRecipe({ user: admin, params: { id: '1' }, body: {} }, fakeRes()).catch((e) => e);
-    expect(err).toMatchObject({ status: 400, details: { reason: expect.any(String) } });
+  test('deleteRecipe: a reason or a typed note is required (no DB work happens)', async () => {
+    const err = await AdminController.deleteRecipe({ user: admin, params: { id: '1' }, body: { note: '   ' } }, fakeRes()).catch((e) => e);
+    expect(err).toMatchObject({ status: 400, details: { note: expect.any(String) } });
     expect(withTransaction).not.toHaveBeenCalled();
   });
 
@@ -149,7 +152,17 @@ describe('AdminController', () => {
       recipeId: 5, ownerId: 4, adminId: 1, reason: 'duplicate', note: 'ซ้ำ',
     }));
     expect(RecipeModel.remove).toHaveBeenCalledWith(5, expect.anything());
-    expect(res.json).toHaveBeenCalledWith({ data: { deletedRecipeId: 5, recipeTitle: 'ไข่ตุ๋นถ้วยนม', logId: 10 } });
+    expect(res.json).toHaveBeenCalledWith({ data: { deletedRecipeId: 5, recipeTitle: 'ไข่ตุ๋นถ้วยนม', logId: 10, reason: 'duplicate', note: 'ซ้ำ' } });
+  });
+
+  test('deleteRecipe: typed note only → reason "other" and the owner is notified', async () => {
+    RecipeModel.findOwnership.mockResolvedValue({ id: 5, author_id: 4, title: 'ไข่ตุ๋นถ้วยนม', image_url: null });
+    DeletionLogModel.create.mockResolvedValue(11);
+    await AdminController.deleteRecipe({ user: admin, params: { id: '5' }, body: { note: 'รูปไม่ตรงกับสูตร' } }, fakeRes());
+    expect(DeletionLogModel.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ reason: 'other', note: 'รูปไม่ตรงกับสูตร' }));
+    expect(NotificationModel.create).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 4, type: 'recipe_deleted', actorId: 1, recipeId: 5, message: 'เหตุผล: รูปไม่ตรงกับสูตร',
+    }), expect.anything());
   });
 
   test('deleteRecipe: 404 and no log when the recipe is gone', async () => {

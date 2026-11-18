@@ -50,12 +50,13 @@ describe('overview & recipe management (screens 26, 27)', () => {
 });
 
 describe('admin delete with reason (screen 28)', () => {
-  test('reason is required and must be a known value', async () => {
+  test('a reason or a typed note is required; reason must be a known value', async () => {
     const a = await api().delete('/api/admin/recipes/1').set(auth(adminTok)).send({});
     const b = await api().delete('/api/admin/recipes/1').set(auth(adminTok)).send({ reason: 'because' });
     expect(a.status).toBe(400);
     expect(b.status).toBe(400);
-    expect(a.body.error.details).toHaveProperty('reason');
+    expect(a.body.error.details).toHaveProperty('note');
+    expect(b.body.error.details).toHaveProperty('reason');
   });
 
   test('deletes another user’s recipe, writes a log, cascades favorites', async () => {

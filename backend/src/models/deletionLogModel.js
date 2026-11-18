@@ -1,9 +1,23 @@
 const { pool } = require('../config/db');
 
 const REASONS = ['duplicate', 'not_food', 'inappropriate', 'other'];
+const REASON_LABELS = {
+  duplicate: 'สูตรซ้ำกับที่มีอยู่แล้ว',
+  not_food: 'ไม่ใช่สูตรอาหาร',
+  inappropriate: 'เนื้อหาไม่เหมาะสม',
+  other: 'อื่น ๆ',
+};
+
+/** Text the recipe owner sees: "เหตุผล: <label> — <note>" (or only the note for 'other'). */
+function reasonText(reason, note) {
+  if (reason === 'other' || !REASON_LABELS[reason]) return note ? `เหตุผล: ${note}` : 'เหตุผล: อื่น ๆ';
+  return note ? `เหตุผล: ${REASON_LABELS[reason]} — ${note}` : `เหตุผล: ${REASON_LABELS[reason]}`;
+}
 
 const DeletionLogModel = {
   REASONS,
+  REASON_LABELS,
+  reasonText,
 
   async create(conn, { recipeId, recipeTitle, ownerId, adminId, reason, note }) {
     const [res] = await conn.query(
@@ -35,6 +49,7 @@ const DeletionLogModel = {
         owner: r.owner_id ? { id: r.owner_id, username: r.owner_username, displayName: r.owner_display_name } : null,
         admin: r.admin_id ? { id: r.admin_id, username: r.admin_username, displayName: r.admin_display_name } : null,
         reason: r.reason,
+        reasonLabel: REASON_LABELS[r.reason] || r.reason,
         note: r.note,
         deletedAt: r.deleted_at,
       })),

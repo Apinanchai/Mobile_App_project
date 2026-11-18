@@ -3,6 +3,7 @@ const { withTransaction } = require('../config/db');
 const UserModel = require('../models/userModel');
 const RecipeModel = require('../models/recipeModel');
 const DeletionLogModel = require('../models/deletionLogModel');
+const NotificationModel = require('../models/notificationModel');
 const ReportModel = require('../models/reportModel');
 const { Checker, parseId, parseIdList, parsePaging } = require('../validators/helpers');
 const { adminRecipe, paginated } = require('../utils/serialize');
@@ -51,15 +52,24 @@ const AdminController = {
 
   /**
    * DELETE /api/admin/recipes/:id — screen 28 confirm.
-   * Body: { reason: 'duplicate'|'not_food'|'inappropriate'|'other', note?: string }
-   * Deletes the recipe and writes an audit log in one transaction.
+   * Body: { reason?: 'duplicate'|'not_food'|'inappropriate'|'other', note?: string }
+   * `note` = เหตุผลที่ admin พิมพ์เอง (ช่องกรอกเหตุผล) — ส่งไปให้เจ้าของสูตรเห็นในการแจ้งเตือน
+   * ต้องมีอย่างน้อย 1 อย่าง · ถ้าไม่ส่ง reason จะถือเป็น 'other' และต้องมี note
+   * Deletes the recipe, writes an audit log and notifies the owner in one transaction.
    */
   async deleteRecipe(req, res) {
     const id = parseId(req.params.id);
-    const { reason, note } = new Checker(req.body)
-      .oneOf('reason', DeletionLogModel.REASONS, { required: true, label: 'เหตุผลการลบ' })
-      .string('note', { max: 255, label: 'หมายเหตุภายใน' })
+    const body = req.body || {};
+    const checked = new Checker(body)
+      .oneOf('reason', DeletionLogModel.REASONS, { label: 'เหตุผลการลบ' })
+      .string('note', { max: 255, label: 'เหตุผลที่ลบ' })
       .done();
+    const note = typeof checked.note === 'string' && checked.note.trim() ? checked.note.trim() : null;
+    const hasReason = body.reason !== undefined && body.reason !== null && body.reason !== '';
+    if (!hasReason && !note) {
+      throw AppError.badRequest('กรุณาระบุเหตุผลการลบ', { note: 'กรุณากรอกเหตุผลที่ลบสูตรนี้' });
+    }
+    const reason = hasReason ? checked.reason : 'other';
 
     const result = await withTransaction(async (conn) => {
       const recipe = await RecipeModel.findOwnership(id, conn);
@@ -72,12 +82,20 @@ const AdminController = {
         reason,
         note,
       });
+      await NotificationModel.create({
+        userId: recipe.author_id,
+        type: 'recipe_deleted',
+        title: `สูตร "${recipe.title}" ถูกลบโดยผู้ดูแลระบบ`,
+        message: DeletionLogModel.reasonText(reason, note),
+        actorId: req.user.id,
+        recipeId: recipe.id,
+      }, conn);
       await RecipeModel.remove(recipe.id, conn);
       return { logId, imageUrl: recipe.image_url, title: recipe.title };
     });
 
     removeUploadedFile(result.imageUrl);
-    res.json({ data: { deletedRecipeId: id, recipeTitle: result.title, logId: result.logId } });
+    res.json({ data: { deletedRecipeId: id, recipeTitle: result.title, logId: result.logId, reason, note } });
   },
 
   /** GET /api/admin/deletion-logs */

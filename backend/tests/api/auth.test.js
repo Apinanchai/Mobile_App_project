@@ -22,6 +22,13 @@ describe('POST /api/auth/register', () => {
     expect(res.body.data.user.password_hash).toBeUndefined();
   });
 
+  test('works without acceptTerms (the Flutter form has no terms checkbox)', async () => {
+    const { acceptTerms, username, ...body } = validRegister({ email: 'noterms@lamduan.mfu.ac.th' });
+    const res = await api().post('/api/auth/register').send(body);
+    expect(res.status).toBe(201);
+    expect(res.body.data.user.username).toBe('noterms');
+  });
+
   test('ignores a role sent by the client (cannot self-register as admin)', async () => {
     const res = await api().post('/api/auth/register')
       .send(validRegister({ username: 'sneaky', email: 'sneaky@x.com', role: 'admin' }));
@@ -52,7 +59,7 @@ describe('POST /api/auth/register', () => {
 
   test('400 with per-field details for invalid input', async () => {
     const res = await api().post('/api/auth/register').send({
-      username: 'a!', email: 'chanan@', displayName: '', password: 'short', confirmPassword: 'other',
+      username: 'a!', email: 'chanan@', displayName: '', password: 'short', confirmPassword: 'other', acceptTerms: false,
     });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');

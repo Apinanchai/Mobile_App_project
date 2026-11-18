@@ -59,7 +59,11 @@ describe('user side', () => {
 describe('admin side', () => {
   test('list with counts; open ones first; reporter email visible to admin', async () => {
     const res = await api().get('/api/admin/reports').set(auth(admin));
-    expect(res.body.counts).toEqual({ all: 5, open: 4, resolved: 1 });
+    expect(res.body.counts).toMatchObject({ all: 5, open: 4, resolved: 1 });
+    // แยกประเภท: recipe = seed #1 + chanan's · bug = seed #2 (resolved)
+    expect(res.body.counts.byCategory.recipe).toEqual({ all: 2, open: 2, resolved: 0 });
+    expect(res.body.counts.byCategory.bug).toEqual({ all: 1, open: 0, resolved: 1 });
+    expect(Object.keys(res.body.counts.byCategory)).toEqual(['recipe', 'comment', 'user', 'bug', 'other']);
     expect(res.body.data[0].status).toBe('open');
     expect(res.body.data.at(-1).status).toBe('resolved');
     expect(res.body.data[0].reporter).toHaveProperty('email');
@@ -74,7 +78,7 @@ describe('admin side', () => {
 
   test('overview shows the open-report count', async () => {
     const res = await api().get('/api/admin/overview').set(auth(admin));
-    expect(res.body.data.reports).toEqual({ all: 5, open: 4, resolved: 1 });
+    expect(res.body.data.reports).toMatchObject({ all: 5, open: 4, resolved: 1 });
   });
 
   test('reply + mark resolved, then the reporter sees it', async () => {
@@ -87,9 +91,25 @@ describe('admin side', () => {
     expect(mine.body.data[0]).toMatchObject({ status: 'resolved', adminReply: expect.stringContaining('ตรวจสอบแล้ว') });
   });
 
-  test('re-open a report', async () => {
-    const res = await api().patch('/api/admin/reports/1').set(auth(admin)).send({ status: 'open' });
-    expect(res.body.data).toMatchObject({ status: 'open', resolvedAt: null });
+  test('a resolved report is final: cannot reopen or change it (409)', async () => {
+    const reopen = await api().patch('/api/admin/reports/1').set(auth(admin)).send({ status: 'open' });
+    expect(reopen.status).toBe(409);
+    expect(reopen.body.error.code).toBe('REPORT_RESOLVED');
+    const reply = await api().patch('/api/admin/reports/1').set(auth(admin)).send({ adminReply: 'แก้ข้อความ' });
+    expect(reply.status).toBe(409);
+    const still = await api().get('/api/admin/reports/1').set(auth(admin));
+    expect(still.body.data).toMatchObject({ status: 'resolved', adminReply: expect.stringContaining('ตรวจสอบแล้ว') });
+  });
+
+  test('cannot report your own recipe / comment / yourself', async () => {
+    const chananToken = chanan; // chanan (id 2) owns recipe 2 and comment 1
+    const a = await api().post('/api/reports').set(auth(chananToken)).send({ category: 'recipe', detail: 'ทดสอบรายงาน', recipeId: 2 });
+    const b = await api().post('/api/reports').set(auth(chananToken)).send({ category: 'comment', detail: 'ทดสอบรายงาน', commentId: 1 });
+    const c = await api().post('/api/reports').set(auth(chananToken)).send({ category: 'user', detail: 'ทดสอบรายงาน', reportedUserId: 2 });
+    expect([a.status, b.status, c.status]).toEqual([400, 400, 400]);
+    expect(a.body.error.details).toHaveProperty('recipeId');
+    expect(b.body.error.details).toHaveProperty('commentId');
+    expect(c.body.error.details).toHaveProperty('reportedUserId');
   });
 
   test('update needs status or adminReply; unknown id is 404', async () => {

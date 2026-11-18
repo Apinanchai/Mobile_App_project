@@ -62,7 +62,7 @@ const CommentModel = {
 
   /** Minimal row for permission checks. */
   async findOwnership(id) {
-    const [rows] = await pool.query(`SELECT id, recipe_id, user_id FROM comments WHERE id = ? LIMIT 1`, [id]);
+    const [rows] = await pool.query(`SELECT id, recipe_id, user_id, body FROM comments WHERE id = ? LIMIT 1`, [id]);
     return rows[0] || null;
   },
 
