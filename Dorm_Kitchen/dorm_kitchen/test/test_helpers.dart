@@ -13,12 +13,16 @@ import 'package:dorm_kitchen/services/api.dart';
 class SentRequest {
   final String method;
   final String path;
+  final Map<String, String> query; // เช่น ?q=ไข่ → {'q': 'ไข่'}
   final Map<String, dynamic>? body;
-  SentRequest(this.method, this.path, this.body);
+  SentRequest(this.method, this.path, this.body, [this.query = const {}]);
 }
 
 /// server ปลอม: บอกว่า "METHOD /path" → ตอบ JSON อะไร (และ status อะไร)
 /// ทุกคำขอที่เข้ามาจะถูกจดไว้ใน [requests]
+///
+/// คำตอบเป็นฟังก์ชันก็ได้ ถ้าอยากตอบต่างกันตาม query เช่น
+///   'GET /recipes': (SentRequest r) => r.query['q'] == 'ไข่' ? ... : ...
 class FakeServer {
   final Map<String, Object> routes;
   final Map<String, int> status;
@@ -51,12 +55,14 @@ class FakeServer {
           body = jsonDecode(req.body) as Map<String, dynamic>;
         } catch (_) {}
       }
-      requests.add(SentRequest(req.method, path, body));
+      final sent = SentRequest(req.method, path, body, req.url.queryParameters);
+      requests.add(sent);
 
       if (holdUntil != null) await holdUntil;
       if (offline) throw http.ClientException('Connection refused', req.url);
 
-      final answer = routes[key];
+      final route = routes[key];
+      final answer = route is Object Function(SentRequest) ? route(sent) : route;
       if (answer == null) {
         return http.Response.bytes(
           utf8.encode(jsonEncode({'error': {'code': 'NOT_FOUND', 'message': 'ไม่พบ $key'}})),
