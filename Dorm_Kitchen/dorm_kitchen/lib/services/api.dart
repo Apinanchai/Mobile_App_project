@@ -177,8 +177,9 @@ class SocialApi {
     return res['data'] as Json;
   }
 
-  static Future<void> deleteComment(int commentId) =>
-      ApiClient.delete('/comments/$commentId');
+  static Future<void> deleteComment(int commentId, {String? reason}) async {
+    await ApiClient.delete('/comments/$commentId');
+  }
 
   static Future<Json> setCommentLike(int commentId, bool like) async {
     final res = like

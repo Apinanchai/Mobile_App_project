@@ -61,10 +61,9 @@ class CommentModel {
   }
 }
 
-/// ถูกใจ + ความคิดเห็นของแต่ละสูตร (เก็บที่ backend)
-///
-/// คีย์ของแต่ละสูตรคือ id ของสูตร (เป็นข้อความ) ไม่ใช่ชื่อสูตรแล้ว
-/// เพราะชื่อสูตรซ้ำกันได้
+// ถูกใจ + ความคิดเห็นของแต่ละสูตร (เก็บที่ backend)
+// คีย์ของแต่ละสูตรคือ id ของสูตร (เป็นข้อความ) ไม่ใช่ชื่อสูตรแล้ว
+// เพราะชื่อสูตรซ้ำกันได้
 class RecipeSocialStore extends ChangeNotifier {
   static final RecipeSocialStore instance = RecipeSocialStore._();
 
@@ -140,6 +139,7 @@ class RecipeSocialStore extends ChangeNotifier {
 
   /// PUT / DELETE /api/recipes/:id/like
   Future<void> toggleLike(String key) async {
+    if (UserProfileStore.isAdmin) return;
     final id = _id(key);
     if (id == null) return;
     final liked = isLiked(key);
@@ -170,6 +170,7 @@ class RecipeSocialStore extends ChangeNotifier {
   }
 
   Future<void> addComment(String key, String text) async {
+    if (UserProfileStore.isAdmin) return;
     final id = _id(key);
     if (id == null || text.trim().isEmpty) return;
     await SocialApi.addComment(id, text.trim());
@@ -182,6 +183,7 @@ class RecipeSocialStore extends ChangeNotifier {
     String replyToName,
     String text,
   ) async {
+    if (UserProfileStore.isAdmin) return;
     final id = _id(key);
     if (id == null || text.trim().isEmpty) return;
     await SocialApi.addComment(
@@ -194,6 +196,7 @@ class RecipeSocialStore extends ChangeNotifier {
   }
 
   Future<void> editComment(String key, String commentId, String newText) async {
+    if (UserProfileStore.isAdmin) return;
     final cid = int.tryParse(commentId);
     if (cid == null || newText.trim().isEmpty) return;
     await SocialApi.editComment(cid, newText.trim());
@@ -201,10 +204,14 @@ class RecipeSocialStore extends ChangeNotifier {
   }
 
   /// ลบความคิดเห็น (คำตอบด้านในจะหายไปด้วย)
-  Future<void> deleteComment(String key, String commentId) async {
+  Future<void> deleteComment(
+    String key,
+    String commentId, {
+    String? reason,
+  }) async {
     final cid = int.tryParse(commentId);
     if (cid == null) return;
-    await SocialApi.deleteComment(cid);
+    await SocialApi.deleteComment(cid, reason: reason);
     await loadComments(key);
   }
 
@@ -218,19 +225,20 @@ class RecipeSocialStore extends ChangeNotifier {
   }
 
   Future<void> toggleCommentLike(String key, String commentId) async {
+    if (UserProfileStore.isAdmin) return;
     final c = _find(_comments[key] ?? const [], commentId);
     final cid = int.tryParse(commentId);
     if (c == null || cid == null) return;
     final liked = c.isLikedByMe;
     c.isLikedByMe = !liked;
-    c.likes = (c.likes + (liked ? -1 : 1)).clamp(0, 99999);
+    c.likes = (c.likes + (liked ? -1 : 1)).clamp(0, 999999);
     notifyListeners();
     try {
       final res = await SocialApi.setCommentLike(cid, !liked);
       c.likes = (res['likeCount'] as num?)?.toInt() ?? c.likes;
     } catch (e) {
       c.isLikedByMe = liked;
-      c.likes = (c.likes + (liked ? 1 : -1)).clamp(0, 99999);
+      c.likes = (c.likes + (liked ? 1 : -1)).clamp(0, 999999);
       rethrow;
     } finally {
       notifyListeners();
@@ -252,11 +260,7 @@ class RecipeSocialActions extends StatefulWidget {
   /// ข้อมูลสูตร (ต้องมี id) — ใช้ดึง/ส่งถูกใจและความคิดเห็นไปที่ backend
   final Map? recipe;
 
-  const RecipeSocialActions({
-    super.key,
-    required this.recipeName,
-    this.recipe,
-  });
+  const RecipeSocialActions({super.key, required this.recipeName, this.recipe});
 
   @override
   State<RecipeSocialActions> createState() => _RecipeSocialActionsState();
@@ -294,13 +298,125 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
   void _showError(BuildContext context, Object e) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        duration: const Duration(seconds: 2),
-        content: Text(e is ApiException ? e.firstDetail : 'เกิดข้อผิดพลาด กรุณาลองใหม่'),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            e is ApiException ? e.firstDetail : 'เกิดข้อผิดพลาด กรุณาลองใหม่',
+          ),
+        ),
+      );
   }
 
-  Future<void> _run(BuildContext context, Future<void> Function() action) async {
+  bool get _isAdmin => UserProfileStore.isAdmin;
+
+  Future<void> _showAdminDeleteWithReasonDialog(
+    BuildContext sheetContext,
+    CommentModel comment,
+  ) async {
+    final reasonController = TextEditingController();
+    String? error;
+
+    final reason = await showDialog<String>(
+      context: sheetContext,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          backgroundColor: commentBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: border, width: 1),
+          ),
+          title: const Text(
+            'ลบความคิดเห็น',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF302B27),
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'ต้องการลบความคิดเห็นของ "${comment.authorName}" ออกจากระบบใช่หรือไม่?\nลบแล้วกู้คืนไม่ได้',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF302B27)),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'เหตุผลที่ลบ *',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: Color(0xFF302B27),
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: reasonController,
+                maxLines: 3,
+                maxLength: 255,
+                autofocus: true,
+                onChanged: (_) {
+                  if (error != null) setDialog(() => error = null);
+                },
+                decoration: InputDecoration(
+                  hintText: 'เช่น เนื้อหาไม่เหมาะสม / สแปม / คำหยาบคาย',
+                  hintStyle: const TextStyle(fontSize: 13, color: secondary),
+                  errorText: error,
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const Text(
+                'ผู้เขียนความคิดเห็นจะได้รับการแจ้งเตือนพร้อมเหตุผลนี้',
+                style: TextStyle(fontSize: 11, color: secondary),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text(
+                'ยกเลิก',
+                style: TextStyle(color: secondary, fontWeight: FontWeight.bold),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                final text = reasonController.text.trim();
+                if (text.isEmpty) {
+                  setDialog(() => error = 'กรุณากรอกเหตุผลที่ลบ');
+                  return;
+                }
+                Navigator.pop(dialogContext, text);
+              },
+              child: const Text(
+                'ลบความคิดเห็น',
+                style: TextStyle(color: primary, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    reasonController.dispose();
+
+    if (reason == null || !sheetContext.mounted) return;
+    await _run(
+      sheetContext,
+      () => _store.deleteComment(_key, comment.id, reason: reason),
+    );
+  }
+
+  Future<void> _run(
+    BuildContext context,
+    Future<void> Function() action,
+  ) async {
     try {
       await action();
     } catch (e) {
@@ -317,9 +433,7 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(24),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) {
         return StatefulBuilder(
@@ -365,7 +479,9 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
 
                             if (comments.isEmpty && _store.isLoading(_key)) {
                               return const Center(
-                                child: CircularProgressIndicator(color: primary),
+                                child: CircularProgressIndicator(
+                                  color: primary,
+                                ),
                               );
                             }
 
@@ -394,119 +510,120 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                         ),
                       ),
 
-                      if (replyingToAuthorName != null || editingCommentId != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: beige,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              Text(
-                                editingCommentId != null
-                                    ? 'กำลังแก้ไขความคิดเห็น'
-                                    : 'กำลังตอบกลับ @$replyingToAuthorName',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: primary,
-                                  fontWeight: FontWeight.bold,
+                      if (!_isAdmin) ...[
+                        if (replyingToAuthorName != null ||
+                            editingCommentId != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: beige,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: [
+                                Text(
+                                  editingCommentId != null
+                                      ? 'กำลังแก้ไขความคิดเห็น'
+                                      : 'กำลังตอบกลับ @$replyingToAuthorName',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              const Spacer(),
-                              GestureDetector(
-                                onTap: () {
-                                  setStateSheet(() {
-                                    replyingToCommentId = null;
-                                    replyingToAuthorName = null;
-                                    editingCommentId = null;
-                                    controller.clear();
-                                  });
-                                },
-                                child: const Icon(
-                                  Icons.close,
-                                  size: 16,
-                                  color: secondary,
+                                const Spacer(),
+                                GestureDetector(
+                                  onTap: () {
+                                    setStateSheet(() {
+                                      replyingToCommentId = null;
+                                      replyingToAuthorName = null;
+                                      editingCommentId = null;
+                                      controller.clear();
+                                    });
+                                  },
+                                  child: const Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: secondary,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
 
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: controller,
-                              decoration: InputDecoration(
-                                hintText: editingCommentId != null
-                                    ? 'แก้ไขความคิดเห็นของคุณ...'
-                                    : (replyingToAuthorName != null
-                                        ? 'ตอบกลับ @$replyingToAuthorName...'
-                                        : 'เขียนความคิดเห็น...'),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: border),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: controller,
+                                decoration: InputDecoration(
+                                  hintText: editingCommentId != null
+                                      ? 'แก้ไขความคิดเห็นของคุณ...'
+                                      : (replyingToAuthorName != null
+                                            ? 'ตอบกลับ @$replyingToAuthorName...'
+                                            : 'เขียนความคิดเห็น...'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(color: border),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            onPressed: _sending
-                                ? null
-                                : () async {
-                              final text = controller.text;
-                              if (text.trim().isEmpty) return;
-                              setStateSheet(() => _sending = true);
-                              try {
-                                if (editingCommentId != null) {
-                                  await _store.editComment(
-                                    _key,
-                                    editingCommentId!,
-                                    text,
-                                  );
-                                } else if (replyingToCommentId != null) {
-                                  await _store.addReply(
-                                    _key,
-                                    replyingToCommentId!,
-                                    replyingToAuthorName!,
-                                    text,
-                                  );
-                                } else {
-                                  await _store.addComment(_key, text);
-                                }
-                                editingCommentId = null;
-                                replyingToCommentId = null;
-                                replyingToAuthorName = null;
-                                controller.clear();
-                              } catch (e) {
-                                if (sheetContext.mounted) {
-                                  _showError(sheetContext, e);
-                                }
-                              } finally {
-                                if (sheetContext.mounted) {
-                                  setStateSheet(() => _sending = false);
-                                } else {
-                                  _sending = false;
-                                }
-                              }
-                            },
-                            icon: const Icon(
-                              Icons.send,
-                              color: primary,
+                            const SizedBox(width: 8),
+                            IconButton(
+                              onPressed: _sending
+                                  ? null
+                                  : () async {
+                                      final text = controller.text;
+                                      if (text.trim().isEmpty) return;
+                                      setStateSheet(() => _sending = true);
+                                      try {
+                                        if (editingCommentId != null) {
+                                          await _store.editComment(
+                                            _key,
+                                            editingCommentId!,
+                                            text,
+                                          );
+                                        } else if (replyingToCommentId !=
+                                            null) {
+                                          await _store.addReply(
+                                            _key,
+                                            replyingToCommentId!,
+                                            replyingToAuthorName!,
+                                            text,
+                                          );
+                                        } else {
+                                          await _store.addComment(_key, text);
+                                        }
+                                        editingCommentId = null;
+                                        replyingToCommentId = null;
+                                        replyingToAuthorName = null;
+                                        controller.clear();
+                                      } catch (e) {
+                                        if (sheetContext.mounted) {
+                                          _showError(sheetContext, e);
+                                        }
+                                      } finally {
+                                        if (sheetContext.mounted) {
+                                          setStateSheet(() => _sending = false);
+                                        } else {
+                                          _sending = false;
+                                        }
+                                      }
+                                    },
+                              icon: const Icon(Icons.send, color: primary),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -556,7 +673,10 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
               },
               child: const Text(
                 'ลบ',
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -629,17 +749,23 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                             ),
                           ),
                           const Spacer(),
-                          if (isMyComment)
-                            // คอมเมนต์ของเรา: แก้ไข/ลบได้ผ่านเมนูจุดสามจุด
+                          if (isMyComment) // คอมเมนต์ของตัวเองยังใช้จุดสามจุดเพื่อแก้ไข/ลบได้เหมือนเดิม
                             PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert, size: 16, color: secondary),
+                              icon: const Icon(
+                                Icons.more_vert,
+                                size: 16,
+                                color: secondary,
+                              ),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                               color: commentBg,
                               elevation: 4,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                side: const BorderSide(color: border, width: 0.8),
+                                side: const BorderSide(
+                                  color: border,
+                                  width: 0.8,
+                                ),
                               ),
                               onSelected: (value) {
                                 if (value == 'edit') {
@@ -650,33 +776,82 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                                     controller.text = comment.text;
                                   });
                                 } else if (value == 'delete') {
-                                  // เรียก Dialog ยืนยันการลบ
-                                  _showDeleteConfirmDialog(sheetContext, comment.id);
+                                  _showDeleteConfirmDialog(
+                                    sheetContext,
+                                    comment.id,
+                                  );
                                 }
                               },
                               itemBuilder: (context) => const [
                                 PopupMenuItem(
                                   value: 'edit',
-                                  child: Text('แก้ไขข้อความ', style: TextStyle(fontSize: 13, color: Color(0xFF302B27))),
+                                  child: Text(
+                                    'แก้ไขข้อความ',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF302B27),
+                                    ),
+                                  ),
                                 ),
                                 PopupMenuItem(
                                   value: 'delete',
-                                  child: Text('ลบความคิดเห็น', style: TextStyle(fontSize: 13, color: Colors.red)),
+                                  child: Text(
+                                    'ลบความคิดเห็น',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.red,
+                                    ),
+                                  ),
                                 ),
                               ],
                             )
-                          else ...[
-                            // คอมเมนต์ของคนอื่น: ธงแดงรายงานถึง Admin (ไม่มีปุ่มแก้ไข)
-                            InkWell(
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => _reportComment(sheetContext, comment),
-                              child: const Tooltip(
-                                message: 'รายงานความคิดเห็นนี้',
-                                child: Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.flag, size: 18, color: Color(0xFFD9534F)),
+                          else // คอมเมนต์ของคนอื่นเปลี่ยนเป็นไอคอนรูปรีพอต กดทีเดียวเปิดหน้ารายงานทันที
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (canDelete)
+                                  InkWell(
+                                    onTap: () => _isAdmin
+                                        ? _showAdminDeleteWithReasonDialog(
+                                            sheetContext,
+                                            comment,
+                                          )
+                                        : _showDeleteConfirmDialog(
+                                            sheetContext,
+                                            comment.id,
+                                          ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: const Padding(
+                                      padding: EdgeInsets.only(right: 6),
+                                      child: Icon(
+                                        Icons.delete_outline,
+                                        size: 16,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                  ),
+                                InkWell(
+                                  onTap: () {
+                                    Navigator.push(
+                                      sheetContext,
+                                      MaterialPageRoute(
+                                        builder: (_) => ReportProblemScreen(
+                                          initialCategory: 'comment',
+                                          subject:
+                                              '${comment.authorName}: "${comment.text}"',
+                                          commentId: int.tryParse(comment.id),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: const Icon(
+                                    Icons.flag_outlined,
+                                    size: 16,
+                                    color: secondary,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                             // Admin ลบคอมเมนต์ของคนอื่นได้
                             if (canDelete)
@@ -714,24 +889,26 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      GestureDetector(
-                        onTap: () {
-                          setStateSheet(() {
-                            replyingToCommentId = comment.id;
-                            replyingToAuthorName = comment.authorName;
-                            editingCommentId = null;
-                          });
-                        },
-                        child: const Text(
-                          'ตอบกลับ',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: secondary,
-                            fontWeight: FontWeight.w600,
+                      if (!_isAdmin) ...[
+                        const SizedBox(height: 6),
+                        GestureDetector(
+                          onTap: () {
+                            setStateSheet(() {
+                              replyingToCommentId = comment.id;
+                              replyingToAuthorName = comment.authorName;
+                              editingCommentId = null;
+                            });
+                          },
+                          child: const Text(
+                            'ตอบกลับ',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: secondary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -739,20 +916,29 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _run(
-                        sheetContext,
-                        () => _store.toggleCommentLike(_key, comment.id),
-                      ),
-                      icon: Icon(
-                        comment.isLikedByMe ? Icons.favorite : Icons.favorite_border,
+                    if (_isAdmin) // ถ้าเป็น Admin ให้แสดงแค่ไอคอนหัวใจ กดไลค์ไม่ได้
+                      const Icon(
+                        Icons.favorite_border,
                         size: 20,
-                        color: comment.isLikedByMe ? Colors.red : secondary,
+                        color: secondary,
+                      )
+                    else // ถ้าไม่ใช่ Admin ให้ใช้ปุ่มกดไลค์เดิม
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => _run(
+                          sheetContext,
+                          () => _store.toggleCommentLike(_key, comment.id),
+                        ),
+                        icon: Icon(
+                          comment.isLikedByMe
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          size: 20,
+                          color: comment.isLikedByMe ? Colors.red : secondary,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 2),
                     Text(
                       '${comment.likes}',
@@ -778,7 +964,11 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(width: 24, height: 1, color: secondary.withOpacity(0.4)),
+                    Container(
+                      width: 24,
+                      height: 1,
+                      color: secondary.withOpacity(0.4),
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       comment.isRepliesExpanded
@@ -831,39 +1021,49 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
 
         return Row(
           children: [
-            InkWell(
-              onTap: () => _run(context, () => store.toggleLike(_key)),
-              borderRadius: BorderRadius.circular(20),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 6,
-                ),
+            if (_isAdmin)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
                   children: [
-                    Icon(
-                      liked ? Icons.favorite : Icons.favorite_border,
-                      color: liked ? Colors.red : secondary,
+                    const Icon(
+                      Icons.favorite_border,
+                      color: secondary,
                       size: 21,
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      '$likes',
-                      style: const TextStyle(color: secondary),
-                    ),
+                    Text('$likes', style: const TextStyle(color: secondary)),
                   ],
                 ),
+              )
+            else
+              InkWell(
+                onTap: () => _run(context, () => store.toggleLike(_key)),
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        liked ? Icons.favorite : Icons.favorite_border,
+                        color: liked ? Colors.red : secondary,
+                        size: 21,
+                      ),
+                      const SizedBox(width: 5),
+                      Text('$likes', style: const TextStyle(color: secondary)),
+                    ],
+                  ),
+                ),
               ),
-            ),
             const SizedBox(width: 12),
             InkWell(
               onTap: () => _showComments(context),
               borderRadius: BorderRadius.circular(20),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
                   children: [
                     const Icon(

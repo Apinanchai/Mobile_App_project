@@ -37,7 +37,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   /// GET /api/admin/overview — จำนวนสูตร/ผู้ใช้/เรื่องที่แจ้ง + สูตรล่าสุด
   Future<void> _load() async {
     try {
-      await AdminStore.loadOverview();
+      await Future.wait([ReportStore.loadAll(), AdminStore.loadOverview()]);
       _error = null;
     } catch (e) {
       _error = e is ApiException ? e.message : 'โหลดข้อมูลไม่สำเร็จ';
@@ -47,8 +47,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // เปิดหน้าปลายทาง แล้วรีเฟรชตัวเลขเมื่อกลับมา (เผื่อมีการลบสูตร/เปลี่ยนบทบาท)
   void _open(Widget page) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page))
-        .then((_) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page)).then((_) {
       if (mounted) _load();
     });
   }
@@ -70,8 +69,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Navigator.pop(dialogContext);
               await Session.logout(); // POST /api/auth/logout
               if (!mounted) return;
-              Navigator.of(context)
-                  .pushNamedAndRemoveUntil('/', (route) => false);
+              Navigator.of(
+                context,
+              ).pushNamedAndRemoveUntil('/', (route) => false);
             },
             child: const Text(
               'Log out',
@@ -89,6 +89,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Scaffold(
       backgroundColor: background,
+      bottomNavigationBar: _buildBottomNavigation(context, 0),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
@@ -106,39 +107,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator(color: primary)),
+                  child: Center(
+                    child: CircularProgressIndicator(color: primary),
+                  ),
                 )
               else if (_error != null)
-                Text(_error!, style: const TextStyle(fontSize: 13, color: secondary))
+                Text(
+                  _error!,
+                  style: const TextStyle(fontSize: 13, color: secondary),
+                )
               else
                 _buildLatestRecipes(latest),
-              const SizedBox(height: 24),
-              _sectionTitle('ฟังก์ชัน Admin'),
-              const SizedBox(height: 10),
-              _buildActionCard(
-                icon: Icons.menu_book_outlined,
-                title: 'จัดการสูตรอาหาร',
-                subtitle: 'ตรวจสอบและลบสูตรที่ไม่เหมาะสม',
-                onTap: () => _open(const AdminManageRecipesScreen()), // หน้า 27
-              ),
-              const SizedBox(height: 10),
-              _buildActionCard(
-                icon: Icons.group_outlined,
-                title: 'จัดการผู้ใช้และบทบาท',
-                subtitle:
-                    'สมาชิก ${AdminStore.memberCount} · Admin ${AdminStore.adminCount}',
-                onTap: () => _open(const AdminManageUsersScreen()), // หน้า 29
-              ),
-              const SizedBox(height: 10),
-              _buildActionCard(
-                icon: Icons.flag_outlined,
-                title: 'เรื่องที่ผู้ใช้แจ้ง',
-                subtitle: ReportStore.openCount > 0
-                    ? 'รอดำเนินการ ${ReportStore.openCount} เรื่อง · ทั้งหมด ${ReportStore.totalCount}'
-                    : 'ไม่มีเรื่องค้าง · ทั้งหมด ${ReportStore.totalCount}',
-                badge: ReportStore.openCount,
-                onTap: () => _open(const AdminReportsScreen()),
-              ),
             ],
           ),
         ),
@@ -176,8 +155,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: primary,
                       borderRadius: BorderRadius.circular(6),
@@ -318,10 +299,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Column(
       children: [
-        for (final r in items) ...[
-          _recipeTile(r),
-          const SizedBox(height: 8),
-        ],
+        for (final r in items) ...[_recipeTile(r), const SizedBox(height: 8)],
       ],
     );
   }
@@ -422,6 +400,116 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  Widget _buildBottomNavigation(BuildContext context, int currentIndex) {
+    final List<Map<String, dynamic>> items = [
+      {'icon': Icons.home_outlined, 'activeIcon': Icons.home, 'label': 'Home'},
+      {
+        'icon': Icons.menu_book_outlined,
+        'activeIcon': Icons.menu_book,
+        'label': 'จัดการสูตร',
+      },
+      {
+        'icon': Icons.flag_outlined,
+        'activeIcon': Icons.flag,
+        'label': 'เรื่องที่แจ้ง',
+      },
+    ];
+
+    return Container(
+      height: 60,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: List.generate(items.length, (index) {
+            final isActive = currentIndex == index;
+            return Expanded(
+              child: InkWell(
+                onTap: () {
+                  if (index == 0) {
+                    if (!isActive) _load();
+                  } else if (index == 1) {
+                    _open(const AdminManageRecipesScreen());
+                  } else if (index == 2) {
+                    ReportStore.markReportsAsSeen(); // เรียกเมื่อเข้าหน้าเรื่องที่แจ้ง เพื่อให้จุด/ตัวเลขหายไป
+                    setState(() {}); // รีเฟรชตัวเลขบนจุด
+                    _open(const AdminReportsScreen());
+                  }
+                },
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(
+                          (isActive
+                                  ? items[index]['activeIcon']
+                                  : items[index]['icon'])
+                              as IconData,
+                          size: 23,
+                          color: isActive ? primary : secondary,
+                        ),
+                        if (index == 2 && ReportStore.unseenOpenCount > 0)
+                          Positioned(
+                            right: -4,
+                            top: -6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 0.5,
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 15,
+                                minHeight: 15,
+                              ),
+                              decoration: BoxDecoration(
+                                color: primary,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Text(
+                                ReportStore.unseenOpenCount > 99
+                                    ? '99+'
+                                    : '${ReportStore.unseenOpenCount}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      items[index]['label'] as String,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: isActive ? primary : secondary,
+                        fontWeight: isActive
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
   Widget _buildActionCard({
     required IconData icon,
     required String title,
@@ -475,8 +563,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               if (badge > 0) ...[
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: primary,
                     borderRadius: BorderRadius.circular(10),

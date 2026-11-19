@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../services/api.dart';
 
 /// หมวดของเรื่องที่แจ้ง (key ตรงกับ backend)
@@ -127,9 +129,11 @@ class ReportStore {
   }
 
   static int get openCount =>
-      (counts['open'] as num?)?.toInt() ?? reports.where((r) => !r.resolved).length;
+      (counts['open'] as num?)?.toInt() ??
+      reports.where((r) => !r.resolved).length;
 
-  static int get totalCount => (counts['all'] as num?)?.toInt() ?? reports.length;
+  static int get totalCount =>
+      (counts['all'] as num?)?.toInt() ?? reports.length;
 
   /// จำนวนเรื่องในแต่ละหมวด (แยกประเภท report)
   static int countOf(String category, {String status = 'all'}) {
@@ -139,7 +143,11 @@ class ReportStore {
   }
 
   /// Admin ตอบกลับ / กด "จัดการแล้ว" (กดแล้วย้อนกลับไม่ได้)
-  static Future<void> update(ReportItem r, {String? adminReply, bool resolve = false}) async {
+  static Future<void> update(
+    ReportItem r, {
+    String? adminReply,
+    bool resolve = false,
+  }) async {
     final json = await AdminApi.updateReport(
       int.parse(r.id),
       adminReply: adminReply,
@@ -153,5 +161,19 @@ class ReportStore {
   static Future<void> delete(ReportItem r) async {
     await AdminApi.deleteReport(int.parse(r.id));
     reports.remove(r);
+  }
+
+  // เก็บจำนวนเรื่องค้างตอนแอดมินเปิดดูหน้าเรื่องที่แจ้งล่าสุด
+  static final ValueNotifier<int> seenOpenCount = ValueNotifier<int>(0);
+
+  // จำนวนเรื่องที่ยังไม่ถูกเปิดดูในหน้าเรื่องที่แจ้ง
+  static int get unseenOpenCount {
+    final diff = openCount - seenOpenCount.value;
+    return diff > 0 ? diff : 0;
+  }
+
+  // เรียกเมื่อเข้าหน้าเรื่องที่แจ้ง เพื่อให้จุด/ตัวเลขหายไป
+  static void markReportsAsSeen() {
+    seenOpenCount.value = openCount;
   }
 }
