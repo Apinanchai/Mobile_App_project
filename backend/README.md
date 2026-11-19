@@ -201,7 +201,7 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | GET | `/api/recipes/:id/comments` | ความคิดเห็นทั้งหมดเป็นต้นไม้ (เก่า→ใหม่ ทุกชั้น) → `{ data: [comment], total }` |
 | POST | `/api/recipes/:id/comments` | `{ text, parentId? }` (≤ 500 ตัว) → `201 comment` · `parentId` = ความคิดเห็นที่ตอบกลับ (ซ้อนได้ทุกชั้น) |
 | PATCH | `/api/comments/:id` | แก้ข้อความ — เจ้าของเท่านั้น → `isEdited: true` |
-| DELETE | `/api/comments/:id` | ลบ (คำตอบกลับใต้มันหายตาม) — เจ้าของ **หรือ admin** → `{ deletedCommentId, deletedCount }` |
+| DELETE | `/api/comments/:id` | ลบ (คำตอบกลับใต้มันหายตาม) — เจ้าของ **หรือ admin** · body (ไม่บังคับ) `{ reason }` ≤ 255 ตัว ใช้ตอน admin ลบของคนอื่น เจ้าของคอมเมนต์จะเห็นเหตุผลในการแจ้งเตือน → `{ deletedCommentId, deletedCount }` |
 | PUT / DELETE | `/api/comments/:id/like` | ถูกใจ / ยกเลิกถูกใจความคิดเห็น → `{ commentId, isLiked, likeCount }` |
 
 ตัวอย่าง comment

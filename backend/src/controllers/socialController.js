@@ -127,21 +127,30 @@ const SocialController = {
     res.json({ data: await CommentModel.findById(id, req.user.id) });
   },
 
-  /** DELETE /api/comments/:id — owner or admin. Its replies are deleted too. */
+  /** DELETE /api/comments/:id — owner or admin. Its replies are deleted too. Body (optional): { reason } */
   async deleteComment(req, res) {
     const id = parseId(req.params.id);
     const comment = await mustFindComment(id);
     if (comment.user_id !== req.user.id && req.user.role !== 'admin') {
       throw AppError.forbidden('ลบได้เฉพาะความคิดเห็นของตัวเอง');
     }
+    // Optional body { reason } — admin's reason, shown to the comment's author
+    const rawReason = req.body?.reason;
+    if (rawReason !== undefined && rawReason !== null && typeof rawReason !== 'string') {
+      throw AppError.badRequest('เหตุผลต้องเป็นข้อความ', { reason: 'เหตุผลต้องเป็นข้อความ' });
+    }
+    const reason = typeof rawReason === 'string' ? rawReason.trim() : '';
+    if ([...reason].length > 255) {
+      throw AppError.badRequest('เหตุผลต้องไม่เกิน 255 ตัวอักษร', { reason: 'ไม่เกิน 255 ตัวอักษร' });
+    }
     const deletedCount = await CommentModel.remove(id);
     if (comment.user_id !== req.user.id) {
-      // admin removed someone else's comment → tell the author
+      // admin removed someone else's comment → tell the author (with the reason, if given)
       await NotificationModel.create({
         userId: comment.user_id,
         type: 'comment_deleted',
         title: 'ความคิดเห็นของคุณถูกลบโดยผู้ดูแลระบบ',
-        message: comment.body,
+        message: reason ? `เหตุผล: ${reason} — ความคิดเห็น: "${comment.body}"` : comment.body,
         actorId: req.user.id,
         recipeId: comment.recipe_id,
         commentId: id,

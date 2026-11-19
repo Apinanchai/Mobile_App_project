@@ -831,42 +831,20 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                                     ),
                                   ),
                                 InkWell(
-                                  onTap: () {
-                                    Navigator.push(
-                                      sheetContext,
-                                      MaterialPageRoute(
-                                        builder: (_) => ReportProblemScreen(
-                                          initialCategory: 'comment',
-                                          subject:
-                                              '${comment.authorName}: "${comment.text}"',
-                                          commentId: int.tryParse(comment.id),
-                                        ),
-                                      ),
-                                    );
-                                  },
+                                  // ส่ง commentId + เจ้าของคอมเมนต์ (ใช้ตอนเลือกหมวด "ผู้ใช้มีพฤติกรรมไม่เหมาะสม")
+                                  onTap: () => _reportComment(sheetContext, comment),
                                   borderRadius: BorderRadius.circular(12),
-                                  child: const Icon(
-                                    Icons.flag_outlined,
-                                    size: 16,
-                                    color: secondary,
+                                  child: const Tooltip(
+                                    message: 'รายงานความคิดเห็นนี้',
+                                    child: Icon(
+                                      Icons.flag,
+                                      size: 16,
+                                      color: Color(0xFFD9534F),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                            // Admin ลบคอมเมนต์ของคนอื่นได้
-                            if (canDelete)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () => _showDeleteConfirmDialog(sheetContext, comment.id),
-                                child: const Tooltip(
-                                  message: 'ลบความคิดเห็น (Admin)',
-                                  child: Padding(
-                                    padding: EdgeInsets.all(4),
-                                    child: Icon(Icons.delete_outline, size: 18, color: secondary),
-                                  ),
-                                ),
-                              ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 4),
