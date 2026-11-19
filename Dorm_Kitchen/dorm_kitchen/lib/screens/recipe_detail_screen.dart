@@ -196,7 +196,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 ),
               ),
             ),
-            icon: const Icon(Icons.flag_outlined, size: 22, color: secondary),
+            icon: const Icon(Icons.flag, size: 24, color: Color(0xFFD9534F)),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
           ),
