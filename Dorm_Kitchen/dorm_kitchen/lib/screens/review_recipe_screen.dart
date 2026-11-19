@@ -145,12 +145,15 @@ class ReviewRecipeScreen extends StatelessWidget {
           child: const Icon(Icons.arrow_back, size: 25, color: textColor),
         ),
         const SizedBox(width: 15),
-        const Text(
-          'พร้อมแชร์ความอร่อย?',
-          style: TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-            color: textColor,
+        // Expanded: จอแคบ/ฟอนต์ใหญ่ ให้ข้อความขึ้นบรรทัดใหม่แทนการล้นจอ
+        const Expanded(
+          child: Text(
+            'พร้อมแชร์ความอร่อย?',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+              color: textColor,
+            ),
           ),
         ),
       ],

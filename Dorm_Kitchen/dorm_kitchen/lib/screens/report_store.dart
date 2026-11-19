@@ -28,6 +28,14 @@ class ReportItem {
   final String? commentText;
   final String? reportedUserName;
 
+  // ข้อมูลของความคิดเห็นที่ถูกรายงาน (ใช้เปิดดูจากหน้า Admin)
+  final int? commentRecipeId;
+  final String? commentRecipeTitle;
+  final int? commentParentId;
+  final int? commentAuthorId;
+  final String? commentAuthorName;
+  final String? commentAuthorAvatarUrl;
+
   ReportItem({
     required this.id,
     required this.category,
@@ -43,6 +51,12 @@ class ReportItem {
     this.commentId,
     this.commentText,
     this.reportedUserName,
+    this.commentRecipeId,
+    this.commentRecipeTitle,
+    this.commentParentId,
+    this.commentAuthorId,
+    this.commentAuthorName,
+    this.commentAuthorAvatarUrl,
   });
 
   factory ReportItem.fromJson(Map<String, dynamic> j) {
@@ -50,6 +64,7 @@ class ReportItem {
     final recipe = j['recipe'] as Map?;
     final comment = j['comment'] as Map?;
     final user = j['reportedUser'] as Map?;
+    final commentAuthor = comment?['author'] as Map?;
     return ReportItem(
       id: '${j['id']}',
       category: '${j['category']}',
@@ -65,6 +80,14 @@ class ReportItem {
       commentId: (comment?['id'] as num?)?.toInt(),
       commentText: comment?['text'] as String?,
       reportedUserName: user == null ? null : '${user['displayName']}',
+      commentRecipeId: (comment?['recipeId'] as num?)?.toInt(),
+      commentRecipeTitle: comment?['recipeTitle'] as String?,
+      commentParentId: (comment?['parentId'] as num?)?.toInt(),
+      commentAuthorId: (commentAuthor?['id'] as num?)?.toInt(),
+      commentAuthorName: commentAuthor == null
+          ? null
+          : '${commentAuthor['displayName'] ?? commentAuthor['username']}',
+      commentAuthorAvatarUrl: commentAuthor?['avatarUrl'] as String?,
     );
   }
 }

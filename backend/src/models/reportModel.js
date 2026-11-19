@@ -15,13 +15,18 @@ const SELECT = `
          rp.username AS reporter_username, rp.display_name AS reporter_display_name, rp.email AS reporter_email,
          hb.display_name AS handler_display_name,
          rc.title AS recipe_title,
-         cm.body AS comment_body,
+         cm.body AS comment_body, cm.recipe_id AS comment_recipe_id, cm.parent_id AS comment_parent_id,
+         cm.created_at AS comment_created_at, cr.title AS comment_recipe_title,
+         ca.id AS comment_author_id, ca.username AS comment_author_username,
+         ca.display_name AS comment_author_display_name, ca.avatar_url AS comment_author_avatar_url,
          ru.username AS reported_username, ru.display_name AS reported_display_name
     FROM reports r
     LEFT JOIN users rp ON rp.id = r.reporter_id
     LEFT JOIN users hb ON hb.id = r.handled_by
     LEFT JOIN recipes rc ON rc.id = r.recipe_id
     LEFT JOIN comments cm ON cm.id = r.comment_id
+    LEFT JOIN recipes cr ON cr.id = cm.recipe_id
+    LEFT JOIN users ca ON ca.id = cm.user_id
     LEFT JOIN users ru ON ru.id = r.reported_user_id`;
 
 /** `forAdmin` adds the reporter's email (admins need it to follow up). */
@@ -37,7 +42,25 @@ function toReport(row, { forAdmin = false } = {}) {
     subject: row.subject,
     detail: row.detail,
     recipe: row.recipe_id ? { id: row.recipe_id, title: row.recipe_title } : null,
-    comment: row.comment_id ? { id: row.comment_id, text: row.comment_body } : null,
+    // the reported comment + where it lives, so admins can open it (null once deleted)
+    comment: row.comment_id
+      ? {
+          id: row.comment_id,
+          text: row.comment_body,
+          recipeId: row.comment_recipe_id,
+          recipeTitle: row.comment_recipe_title,
+          parentId: row.comment_parent_id,
+          createdAt: row.comment_created_at,
+          author: row.comment_author_id
+            ? {
+                id: row.comment_author_id,
+                username: row.comment_author_username,
+                displayName: row.comment_author_display_name,
+                avatarUrl: row.comment_author_avatar_url,
+              }
+            : null,
+        }
+      : null,
     reportedUser: row.reported_user_id
       ? { id: row.reported_user_id, username: row.reported_username, displayName: row.reported_display_name }
       : null,
