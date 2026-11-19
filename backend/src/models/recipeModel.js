@@ -78,9 +78,17 @@ const RecipeModel = {
       params.push(favoritesOf);
     }
     if (q) {
-      const like = `%${escapeLike(q)}%`;
-      where.push(`(r.title LIKE ? OR EXISTS (SELECT 1 FROM recipe_ingredients ri WHERE ri.recipe_id = r.id AND ri.name LIKE ?))`);
-      params.push(like, like);
+      // ค้นได้ทุกสูตร: แยกคำด้วยช่องว่าง ทุกคำต้องเจอในส่วนใดส่วนหนึ่งของสูตร
+      // (ชื่อ, คำอธิบาย, วัตถุดิบ, ประเภทอาหาร, อุปกรณ์, ชื่อเจ้าของสูตร)
+      const tokens = q.split(/\s+/).filter(Boolean).slice(0, 5);
+      tokens.forEach((token) => {
+        const like = `%${escapeLike(token)}%`;
+        where.push(`(r.title LIKE ? OR r.description LIKE ?
+          OR c.name LIKE ? OR u.display_name LIKE ? OR u.username LIKE ?
+          OR EXISTS (SELECT 1 FROM recipe_ingredients ri WHERE ri.recipe_id = r.id AND ri.name LIKE ?)
+          OR EXISTS (SELECT 1 FROM recipe_equipment rq JOIN equipment eq ON eq.id = rq.equipment_id WHERE rq.recipe_id = r.id AND eq.name LIKE ?))`);
+        params.push(like, like, like, like, like, like, like);
+      });
     }
     if (equipmentIds.length) {
       where.push('EXISTS (SELECT 1 FROM recipe_equipment re WHERE re.recipe_id = r.id AND re.equipment_id IN (?))');

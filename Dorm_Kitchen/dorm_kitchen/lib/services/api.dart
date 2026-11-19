@@ -35,7 +35,7 @@ Paged<T> _paged<T>(dynamic res, T Function(Json) convert) {
 /// โหลดทุกหน้า (backend ให้หน้าละไม่เกิน 50)
 Future<List<T>> _all<T>(
   Future<Paged<T>> Function(int page) fetch, {
-  int maxPages = 10,
+  int maxPages = 40,
 }) async {
   final out = <T>[];
   for (var page = 1; page <= maxPages; page++) {

@@ -565,6 +565,21 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
     );
   }
 
+  /// แจ้ง Admin ว่าความคิดเห็นนี้ไม่เหมาะสม (ส่งจริงผ่าน POST /api/reports)
+  void _reportComment(BuildContext sheetContext, CommentModel comment) {
+    Navigator.push(
+      sheetContext,
+      MaterialPageRoute(
+        builder: (_) => ReportProblemScreen(
+          initialCategory: 'comment',
+          subject: '${comment.authorName}: "${comment.text}"',
+          commentId: int.tryParse(comment.id),
+          reportedUserId: comment.authorId,
+        ),
+      ),
+    );
+  }
+
   Widget _buildCommentItem(
     BuildContext sheetContext,
     CommentModel comment, {
@@ -614,7 +629,9 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                             ),
                           ),
                           const Spacer(),
-                          PopupMenuButton<String>(
+                          if (isMyComment)
+                            // คอมเมนต์ของเรา: แก้ไข/ลบได้ผ่านเมนูจุดสามจุด
+                            PopupMenuButton<String>(
                               icon: const Icon(Icons.more_vert, size: 16, color: secondary),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
@@ -635,44 +652,46 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                                 } else if (value == 'delete') {
                                   // เรียก Dialog ยืนยันการลบ
                                   _showDeleteConfirmDialog(sheetContext, comment.id);
-                                } else if (value == 'report') {
-                                  // แจ้ง Admin ว่าความคิดเห็นนี้ไม่เหมาะสม
-                                  Navigator.push(
-                                    sheetContext,
-                                    MaterialPageRoute(
-                                      builder: (_) => ReportProblemScreen(
-                                        initialCategory: 'comment',
-                                        subject:
-                                            '${comment.authorName}: "${comment.text}"',
-                                        commentId: int.tryParse(comment.id),
-                                      ),
-                                    ),
-                                  );
                                 }
                               },
-                              itemBuilder: (context) => isMyComment
-                                  ? [
-                                      const PopupMenuItem(
-                                        value: 'edit',
-                                        child: Text('แก้ไขข้อความ', style: TextStyle(fontSize: 13, color: Color(0xFF302B27))),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'delete',
-                                        child: Text('ลบความคิดเห็น', style: TextStyle(fontSize: 13, color: Colors.red)),
-                                      ),
-                                    ]
-                                  : [
-                                      const PopupMenuItem(
-                                        value: 'report',
-                                        child: Text('รายงานความคิดเห็น', style: TextStyle(fontSize: 13, color: Colors.red)),
-                                      ),
-                                      if (canDelete)
-                                        const PopupMenuItem(
-                                          value: 'delete',
-                                          child: Text('ลบความคิดเห็น (Admin)', style: TextStyle(fontSize: 13, color: Colors.red)),
-                                        ),
-                                    ],
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('แก้ไขข้อความ', style: TextStyle(fontSize: 13, color: Color(0xFF302B27))),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('ลบความคิดเห็น', style: TextStyle(fontSize: 13, color: Colors.red)),
+                                ),
+                              ],
+                            )
+                          else ...[
+                            // คอมเมนต์ของคนอื่น: ธงแดงรายงานถึง Admin (ไม่มีปุ่มแก้ไข)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => _reportComment(sheetContext, comment),
+                              child: const Tooltip(
+                                message: 'รายงานความคิดเห็นนี้',
+                                child: Padding(
+                                  padding: EdgeInsets.all(4),
+                                  child: Icon(Icons.flag, size: 18, color: Color(0xFFD9534F)),
+                                ),
+                              ),
                             ),
+                            // Admin ลบคอมเมนต์ของคนอื่นได้
+                            if (canDelete)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => _showDeleteConfirmDialog(sheetContext, comment.id),
+                                child: const Tooltip(
+                                  message: 'ลบความคิดเห็น (Admin)',
+                                  child: Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: Icon(Icons.delete_outline, size: 18, color: secondary),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 4),
