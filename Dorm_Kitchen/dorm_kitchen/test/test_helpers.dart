@@ -24,7 +24,13 @@ class FakeServer {
   final Map<String, int> status;
   final List<SentRequest> requests = [];
 
-  FakeServer(this.routes, {this.status = const {}});
+  /// ถ้ากำหนด: server จะ "ค้าง" ไม่ตอบจนกว่า future นี้เสร็จ (ใช้เทสหน้าจอตอนกำลังโหลด)
+  final Future<void>? holdUntil;
+
+  /// true = จำลองว่าต่อ server ไม่ได้ (เน็ตหลุด / ไม่ได้เปิด backend)
+  final bool offline;
+
+  FakeServer(this.routes, {this.status = const {}, this.holdUntil, this.offline = false});
 
   /// คำขอแรกที่ตรงกับ method + path (null ถ้าแอปไม่เคยเรียก)
   SentRequest? find(String method, String path) {
@@ -46,6 +52,9 @@ class FakeServer {
         } catch (_) {}
       }
       requests.add(SentRequest(req.method, path, body));
+
+      if (holdUntil != null) await holdUntil;
+      if (offline) throw http.ClientException('Connection refused', req.url);
 
       final answer = routes[key];
       if (answer == null) {
@@ -86,6 +95,9 @@ Map<String, dynamic> recipeJson({
   int id = 1,
   String title = 'ข้าวไข่ข้นไมโครเวฟ',
   bool isOwner = false,
+  String category = 'จานข้าว',
+  String equipment = 'ไมโครเวฟ',
+  bool isFavorite = false,
 }) =>
     {
       'id': id,
@@ -96,13 +108,20 @@ Map<String, dynamic> recipeJson({
       'costBaht': 35,
       'servings': 1,
       'isEasy': true,
-      'category': {'id': 1, 'code': 'rice', 'name': 'จานข้าว'},
+      'category': {'id': 1, 'code': 'rice', 'name': category},
       'equipment': [
-        {'id': 1, 'code': 'microwave', 'name': 'ไมโครเวฟ'},
+        {'id': 1, 'code': 'microwave', 'name': equipment},
       ],
       'author': {'id': 2, 'username': 'chanan', 'displayName': 'Chanan', 'avatarUrl': null},
+      // วัตถุดิบ/ขั้นตอน (มีเฉพาะ GET /recipes/:id แต่ใส่ไว้ก็ไม่เป็นไร)
+      'ingredients': [
+        {'name': 'ข้าวสวย', 'amount': '1 ถ้วย'},
+      ],
+      'steps': [
+        {'stepNo': 1, 'title': 'ผสมไข่', 'instruction': 'ตีไข่ให้เข้ากัน'},
+      ],
       'isOwner': isOwner,
-      'isFavorite': false,
+      'isFavorite': isFavorite,
       'likeCount': 0,
       'isLiked': false,
       'commentCount': 0,
@@ -132,3 +151,9 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 
 /// หาช่องกรอกจากข้อความ hint เช่น field('เช่น 10')
 Finder field(String hint) => find.widgetWithText(TextField, hint);
+
+/// ตั้งให้มีผู้ใช้ที่ login อยู่ (ข้ามหน้า Login ไปเลย)
+void loginAs({String displayName = 'Chanan', String role = 'user'}) {
+  Session.current.value = AppUser.fromJson(userJson(displayName: displayName, role: role));
+  ApiClient.token = 'fake-token';
+}
