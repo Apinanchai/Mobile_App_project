@@ -36,6 +36,27 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
   static const Color tint = Color(0xFFFBE9DD);
 
   late String _category = widget.initialCategory;
+
+  /// ตัวเลือกหมวดแยกตามที่มาของการรายงาน
+  /// - รายงานความคิดเห็น: ความคิดเห็นไม่เหมาะสม / ผู้ใช้มีพฤติกรรมไม่เหมาะสม / อื่น ๆ
+  /// - รายงานสูตร: สูตรอาหารไม่เหมาะสม / อื่น ๆ
+  /// - แจ้งปัญหาจากหน้าโปรไฟล์: แอปมีปัญหา / อื่น ๆ
+  List<ReportCategory> get _options {
+    final keys = switch (widget.initialCategory) {
+      'comment' => ['comment', 'user', 'other'],
+      'recipe' => ['recipe', 'other'],
+      _ => ['bug', 'other'],
+    };
+    return [
+      for (final k in keys) ReportStore.categories.firstWhere((c) => c.key == k),
+    ];
+  }
+
+  String get _title => switch (widget.initialCategory) {
+    'comment' => 'รายงานความคิดเห็น',
+    'recipe' => 'รายงานสูตรอาหาร',
+    _ => 'แจ้งปัญหาการใช้งานแอป',
+  };
   final _detail = TextEditingController();
   String? _error;
   bool _sending = false;
@@ -67,17 +88,16 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
       setState(() => _error = 'กรุณาอธิบายปัญหาอย่างน้อย 5 ตัวอักษร');
       return;
     }
-    // ผูก id เฉพาะเมื่อยังเลือกหมวดเดิม (เช่น เปิดจากสูตรแล้วเปลี่ยนเป็น "แอปมีปัญหา" ก็ไม่ต้องผูก)
-    final sameTopic = _category == widget.initialCategory;
     setState(() => _sending = true);
     try {
       await ReportStore.submit(
         category: _category,
-        subject: sameTopic ? widget.subject : '',
+        subject: widget.subject,
         detail: _detail.text,
-        recipeId: sameTopic ? widget.recipeId : null,
-        commentId: sameTopic ? widget.commentId : null,
-        reportedUserId: sameTopic ? widget.reportedUserId : null,
+        recipeId: widget.recipeId,
+        commentId: widget.commentId,
+        // รายงานผู้ใช้: ผูกกับเจ้าของคอมเมนต์ที่กดรายงาน
+        reportedUserId: _category == 'user' ? widget.reportedUserId : null,
       );
     } catch (e) {
       if (!mounted) return;
@@ -109,8 +129,8 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
       backgroundColor: background,
       appBar: AppBar(
         backgroundColor: background,
-        title: const Text(
-          'แจ้งปัญหาถึง Admin',
+        title: Text(
+          _title,
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
       ),
@@ -152,7 +172,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final c in ReportStore.categories)
+                for (final c in _options)
                   ChoiceChip(
                     label: Text(c.label),
                     selected: _category == c.key,

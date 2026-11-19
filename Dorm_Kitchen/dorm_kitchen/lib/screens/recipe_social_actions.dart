@@ -685,6 +685,21 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
     );
   }
 
+  /// แจ้ง Admin ว่าความคิดเห็นนี้ไม่เหมาะสม (ส่งจริงผ่าน POST /api/reports)
+  void _reportComment(BuildContext sheetContext, CommentModel comment) {
+    Navigator.push(
+      sheetContext,
+      MaterialPageRoute(
+        builder: (_) => ReportProblemScreen(
+          initialCategory: 'comment',
+          subject: '${comment.authorName}: "${comment.text}"',
+          commentId: int.tryParse(comment.id),
+          reportedUserId: comment.authorId,
+        ),
+      ),
+    );
+  }
+
   Widget _buildCommentItem(
     BuildContext sheetContext,
     CommentModel comment, {
@@ -838,6 +853,20 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
                                 ),
                               ],
                             ),
+                            // Admin ลบคอมเมนต์ของคนอื่นได้
+                            if (canDelete)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => _showDeleteConfirmDialog(sheetContext, comment.id),
+                                child: const Tooltip(
+                                  message: 'ลบความคิดเห็น (Admin)',
+                                  child: Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: Icon(Icons.delete_outline, size: 18, color: secondary),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 4),
