@@ -177,8 +177,14 @@ class SocialApi {
     return res['data'] as Json;
   }
 
+  /// DELETE /api/comments/:id — reason (ไม่บังคับ) ใช้ตอน Admin ลบคอมเมนต์ของคนอื่น
+  /// เจ้าของคอมเมนต์จะเห็นเหตุผลนี้ในการแจ้งเตือน
   static Future<void> deleteComment(int commentId, {String? reason}) async {
-    await ApiClient.delete('/comments/$commentId');
+    final r = reason?.trim() ?? '';
+    await ApiClient.delete(
+      '/comments/$commentId',
+      body: r.isEmpty ? null : {'reason': r},
+    );
   }
 
   static Future<Json> setCommentLike(int commentId, bool like) async {

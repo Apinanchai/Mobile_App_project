@@ -113,6 +113,23 @@ describe('created automatically', () => {
     expect((await api().get('/api/notifications').set(auth(meepooh))).body.pagination.total).toBe(before);
   });
 
+  test('admin deletes a comment with a reason → the author sees the reason', async () => {
+    const c = await api().post('/api/recipes/2/comments').set(auth(flim)).send({ text: 'สแปม ๆ' });
+    const del = await api().delete(`/api/comments/${c.body.data.id}`).set(auth(admin)).send({ reason: 'คำไม่สุภาพ' });
+    expect(del.status).toBe(200);
+    const res = await api().get('/api/notifications').set(auth(flim));
+    expect(res.body.data[0]).toMatchObject({
+      type: 'comment_deleted',
+      message: 'เหตุผล: คำไม่สุภาพ — ความคิดเห็น: "สแปม ๆ"',
+    });
+  });
+
+  test('comment delete reason must be text ≤ 255', async () => {
+    const c = await api().post('/api/recipes/2/comments').set(auth(flim)).send({ text: 'ทดสอบ' });
+    expect((await api().delete(`/api/comments/${c.body.data.id}`).set(auth(admin)).send({ reason: 123 })).status).toBe(400);
+    expect((await api().delete(`/api/comments/${c.body.data.id}`).set(auth(admin)).send({ reason: 'ก'.repeat(256) })).status).toBe(400);
+  });
+
   test('admin deletes my comment → I am told', async () => {
     await api().delete('/api/comments/5').set(auth(admin)); // comment 5 is not's
     const notTok = await tokenFor('not');
