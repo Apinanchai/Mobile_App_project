@@ -130,3 +130,19 @@ describe('admin side', () => {
     expect((await api().get('/api/admin/reports/2').set(auth(admin))).status).toBe(404);
   });
 });
+
+describe('reported comment details (admin)', () => {
+  test('a comment report tells the admin where the comment is and who wrote it', async () => {
+    const sent = await api().post('/api/reports').set(auth(chanan)).send({ category: 'comment', detail: 'คำไม่สุภาพมาก', commentId: 4 });
+    expect(sent.status).toBe(201);
+    const res = await api().get(`/api/admin/reports/${sent.body.data.id}`).set(auth(admin));
+    expect(res.body.data.comment).toMatchObject({
+      id: 4, recipeId: 1, recipeTitle: 'ข้าวไข่ข้นไมโครเวฟ', parentId: null,
+      author: { id: 5, username: 'flim' },
+    });
+    // once the comment is deleted the report keeps its history but comment becomes null
+    await api().delete('/api/comments/4').set(auth(admin)).send({ reason: 'ไม่สุภาพ' });
+    const after = await api().get(`/api/admin/reports/${sent.body.data.id}`).set(auth(admin));
+    expect(after.body.data.comment).toBeNull();
+  });
+});

@@ -3,6 +3,7 @@ import 'admin_pages.dart';
 import 'report_store.dart';
 import '../services/api.dart';
 import 'admin_dashboard_screen.dart';
+import 'admin_reported_comment_screen.dart';
 
 const Color _primary = Color(0xFFC65A2B);
 const Color _background = Color(0xFFFAF6F0);
@@ -495,6 +496,18 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
 
   bool _saving = false;
 
+  /// ลบความคิดเห็นที่ถูกรายงานไปแล้วจากหน้านี้
+  bool _commentDeleted = false;
+
+  /// เปิดดูความคิดเห็นที่ถูกรายงาน (มีปุ่มลบพร้อมเหตุผลในหน้านั้น)
+  Future<void> _openReportedComment() async {
+    final deleted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => AdminReportedCommentScreen(report: r)),
+    );
+    if (deleted == true && mounted) setState(() => _commentDeleted = true);
+  }
+
   // สูตรที่ถูกรายงาน (ถ้ายังอยู่ในระบบ) — backend ส่ง recipe.id มาให้
   Map<String, String>? get _reportedRecipe {
     final id = r.recipeId;
@@ -674,29 +687,17 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
               ),
             ],
 
-            if (r.category == 'comment' && r.recipeId != null) ...[
-              const SizedBox(height: 10),
+            // ความคิดเห็นที่ถูกรายงาน (หมวดความคิดเห็น หรือรายงานผู้ใช้จากคอมเมนต์)
+            if (r.commentId != null && !_commentDeleted) ...[
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 height: 44,
                 child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => AdminRecipeReviewScreen(
-                          recipe: {
-                            'id': '${r.recipeId}',
-                            'name': r.recipeTitle ?? r.subject,
-                          },
-                        ),
-                      ),
-                    );
-                    if (mounted) setState(() {});
-                  },
+                  onPressed: _openReportedComment,
                   icon: const Icon(Icons.chat_bubble_outline, size: 18),
                   label: const Text(
-                    'ดูสูตรที่เกี่ยวข้องกับคอมเมนต์',
+                    'ดู / ลบความคิดเห็นที่ถูกรายงาน',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -707,6 +708,19 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                     ),
                   ),
                 ),
+              ),
+              if (r.commentRecipeTitle != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'อยู่ในสูตร "${r.commentRecipeTitle}" · เขียนโดย ${r.commentAuthorName ?? '-'}',
+                  style: const TextStyle(fontSize: 12, color: _secondary),
+                ),
+              ],
+            ] else if (r.category == 'comment' || _commentDeleted) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'ความคิดเห็นนี้ถูกลบออกจากระบบแล้ว',
+                style: TextStyle(fontSize: 12, color: _secondary),
               ),
             ],
             const SizedBox(height: 20),

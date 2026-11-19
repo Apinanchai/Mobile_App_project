@@ -270,7 +270,7 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | GET | `/api/admin/users` | 29 | `?q=&role=user\|admin` · มี `counts`, `recipeCount`, `isCurrentUser` |
 | PATCH | `/api/admin/users/:id/role` | 29 | `{ role: "user" \| "admin" }` · เปลี่ยนบทบาทตัวเองไม่ได้ · ถอด admin คนสุดท้ายไม่ได้ |
 | GET | `/api/admin/reports` | เรื่องที่ผู้ใช้แจ้ง | `?status=open\|resolved&category=` · รอดำเนินการขึ้นก่อน · มี `counts { all, open, resolved, byCategory: { recipe: {all,open,resolved}, comment, user, bug, other } }` และอีเมลผู้แจ้ง |
-| GET | `/api/admin/reports/:id` | รายละเอียดเรื่อง | รวมสูตร / ความคิดเห็น / ผู้ใช้ที่ถูกแจ้ง |
+| GET | `/api/admin/reports/:id` | รายละเอียดเรื่อง | รวมสูตร / ความคิดเห็น / ผู้ใช้ที่ถูกแจ้ง · `comment` มี `{ id, text, recipeId, recipeTitle, parentId, author }` ใช้เปิดดูความคิดเห็นในสูตร (เป็น `null` ถ้าถูกลบแล้ว) |
 | PATCH | `/api/admin/reports/:id` | ตอบกลับ / Complete | `{ adminReply?, status?: "resolved" }` · เรื่องที่ `resolved` แล้วแก้/เปิดใหม่ไม่ได้ → **409 `REPORT_RESOLVED`** · ตอน resolve ระบบแจ้งเตือนผู้แจ้ง |
 | DELETE | `/api/admin/reports/:id` | ลบรายการ | → 204 |
 | DELETE | `/api/comments/:id` | ลบความคิดเห็นที่ถูกแจ้ง | admin ลบความคิดเห็นของใครก็ได้ |
