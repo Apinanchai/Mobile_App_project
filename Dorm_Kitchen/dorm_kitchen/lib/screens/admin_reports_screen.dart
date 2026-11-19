@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'admin_pages.dart';
 import 'report_store.dart';
 import '../services/api.dart';
+import 'admin_dashboard_screen.dart';
 
 const Color _primary = Color(0xFFC65A2B);
 const Color _background = Color(0xFFFAF6F0);
@@ -29,20 +30,20 @@ IconData _iconOf(String category) {
 }
 
 Widget _statusBadge(bool resolved) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: resolved ? _greenBg : _tint,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        resolved ? 'จัดการแล้ว' : 'รอดำเนินการ',
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: resolved ? _green : _primary,
-        ),
-      ),
-    );
+  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+  decoration: BoxDecoration(
+    color: resolved ? _greenBg : _tint,
+    borderRadius: BorderRadius.circular(6),
+  ),
+  child: Text(
+    resolved ? 'จัดการแล้ว' : 'รอดำเนินการ',
+    style: TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.bold,
+      color: resolved ? _green : _primary,
+    ),
+  ),
+);
 
 // ───────────────────── รายการเรื่องที่ผู้ใช้แจ้ง (Admin) ─────────────────────
 
@@ -55,6 +56,7 @@ class AdminReportsScreen extends StatefulWidget {
 
 class _AdminReportsScreenState extends State<AdminReportsScreen> {
   int _filter = 0; // 0 = รอดำเนินการ, 1 = จัดการแล้ว, 2 = ทั้งหมด
+  String _categoryFilter = 'all'; // 'all' หรือ key ตาม ReportStore.categories
   bool _loading = true;
   String? _error;
 
@@ -64,10 +66,109 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     _load();
   }
 
+  void _openCategoryFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: _background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'กรองตามหมวดการแจ้งปัญหา',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: _textColor,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (_categoryFilter != 'all')
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _categoryFilter = 'all');
+                              Navigator.pop(sheetContext);
+                            },
+                            child: const Text(
+                              'ล้างตัวกรอง',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _primary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.apps,
+                        color: _categoryFilter == 'all' ? _primary : _secondary,
+                      ),
+                      title: const Text(
+                        'ทุกหมวด',
+                        style: TextStyle(fontSize: 14, color: _textColor),
+                      ),
+                      trailing: _categoryFilter == 'all'
+                          ? const Icon(Icons.check, color: _primary)
+                          : null,
+                      onTap: () {
+                        setState(() => _categoryFilter = 'all');
+                        Navigator.pop(sheetContext);
+                      },
+                    ),
+                    for (final c in ReportStore.categories)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          _iconOf(c.key),
+                          color: _categoryFilter == c.key
+                              ? _primary
+                              : _secondary,
+                        ),
+                        title: Text(
+                          c.label,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: _textColor,
+                          ),
+                        ),
+                        trailing: _categoryFilter == c.key
+                            ? const Icon(Icons.check, color: _primary)
+                            : null,
+                        onTap: () {
+                          setState(() => _categoryFilter = c.key);
+                          Navigator.pop(sheetContext);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   /// GET /api/admin/reports
   Future<void> _load() async {
     try {
       await ReportStore.loadAll();
+      ReportStore.markReportsAsSeen(); // เข้าหน้า report แล้วให้จุด/ตัวเลขหายไป
       _error = null;
     } catch (e) {
       _error = e is ApiException ? e.message : 'โหลดรายการไม่สำเร็จ';
@@ -87,9 +188,14 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   Widget build(BuildContext context) {
     final all = ReportStore.reports;
     final items = all.where((r) {
-      if (_filter == 0) return !r.resolved;
-      if (_filter == 1) return r.resolved;
-      return true;
+      final statusOk = _filter == 0
+          ? !r.resolved
+          : _filter == 1
+          ? r.resolved
+          : true;
+      final categoryOk =
+          _categoryFilter == 'all' || r.category == _categoryFilter;
+      return statusOk && categoryOk;
     }).toList();
 
     final labels = [
@@ -107,37 +213,79 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
       ),
+      bottomNavigationBar: _buildBottomNavigation(context, 2),
       body: Column(
         children: [
-          SizedBox(
-            height: 48,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              itemCount: labels.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => ChoiceChip(
-                label: Text(labels[i]),
-                selected: _filter == i,
-                onSelected: (_) => setState(() => _filter = i),
-                showCheckmark: false,
-                selectedColor: _tint,
-                backgroundColor: Colors.white,
-                side: BorderSide(color: _filter == i ? _primary : _border),
-                labelStyle: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _filter == i ? _primary : _textColor,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: labels.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) => ChoiceChip(
+                        label: Text(labels[i]),
+                        selected: _filter == i,
+                        onSelected: (_) => setState(() => _filter = i),
+                        showCheckmark: false,
+                        selectedColor: _tint,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: _filter == i ? _primary : _border,
+                        ),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _filter == i ? _primary : _textColor,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Material(
+                  color: _categoryFilter != 'all' ? _tint : Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _openCategoryFilterSheet,
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _categoryFilter != 'all' ? _primary : _border,
+                        ),
+                      ),
+                      child: Icon(
+                        _categoryFilter != 'all'
+                            ? _iconOf(_categoryFilter)
+                            : Icons.filter_list,
+                        size: 19,
+                        color: _categoryFilter != 'all' ? _primary : _textColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: _primary))
+                ? const Center(
+                    child: CircularProgressIndicator(color: _primary),
+                  )
                 : _error != null
                 ? Center(
-                    child: Text(_error!, style: const TextStyle(fontSize: 13, color: _secondary)),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(fontSize: 13, color: _secondary),
+                    ),
                   )
                 : items.isEmpty
                 ? Center(
@@ -225,6 +373,99 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
       ),
     );
   }
+
+  Widget _buildBottomNavigation(BuildContext context, int currentIndex) {
+    final List<Map<String, dynamic>> items = [
+      {'icon': Icons.home_outlined, 'activeIcon': Icons.home, 'label': 'Home'},
+      {
+        'icon': Icons.menu_book_outlined,
+        'activeIcon': Icons.menu_book,
+        'label': 'จัดการสูตร',
+      },
+      {
+        'icon': Icons.flag_outlined,
+        'activeIcon': Icons.flag,
+        'label': 'เรื่องที่แจ้ง',
+      },
+    ];
+
+    return Container(
+      height: 60,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: _border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: List.generate(items.length, (index) {
+            final isActive = currentIndex == index;
+            return Expanded(
+              child: InkWell(
+                onTap: () {
+                  if (currentIndex == index) return;
+
+                  if (index == 0) {
+                    Navigator.pushReplacement(
+                      context,
+                      PageRouteBuilder(
+                        pageBuilder: (_, _, _) => const AdminDashboardScreen(),
+                        transitionDuration: Duration.zero,
+                        reverseTransitionDuration: Duration.zero,
+                      ),
+                    );
+                  } else if (index == 1) {
+                    Navigator.pushReplacement(
+                      context,
+                      PageRouteBuilder(
+                        pageBuilder: (_, _, _) =>
+                            const AdminManageRecipesScreen(),
+                        transitionDuration: Duration.zero,
+                        reverseTransitionDuration: Duration.zero,
+                      ),
+                    );
+                  } else if (index == 2) {
+                    Navigator.pushReplacement(
+                      context,
+                      PageRouteBuilder(
+                        pageBuilder: (_, _, _) => const AdminReportsScreen(),
+                        transitionDuration: Duration.zero,
+                        reverseTransitionDuration: Duration.zero,
+                      ),
+                    );
+                  }
+                },
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      (isActive
+                              ? items[index]['activeIcon']
+                              : items[index]['icon'])
+                          as IconData,
+                      size: 23,
+                      color: isActive ? _primary : _secondary,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      items[index]['label'] as String,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: isActive ? _primary : _secondary,
+                        fontWeight: isActive
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
 }
 
 // ───────────────────── รายละเอียดเรื่องที่แจ้ง (Admin) ─────────────────────
@@ -240,8 +481,9 @@ class AdminReportDetailScreen extends StatefulWidget {
 }
 
 class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
-  late final TextEditingController _reply =
-      TextEditingController(text: widget.report.adminReply);
+  late final TextEditingController _reply = TextEditingController(
+    text: widget.report.adminReply,
+  );
 
   ReportItem get r => widget.report;
 
@@ -271,7 +513,11 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
   Future<void> _resolve() async {
     setState(() => _saving = true);
     try {
-      await ReportStore.update(r, adminReply: _reply.text.trim(), resolve: true);
+      await ReportStore.update(
+        r,
+        adminReply: _reply.text.trim(),
+        resolve: true,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -427,6 +673,42 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                 style: TextStyle(fontSize: 12, color: _secondary),
               ),
             ],
+
+            if (r.category == 'comment' && r.recipeId != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AdminRecipeReviewScreen(
+                          recipe: {
+                            'id': '${r.recipeId}',
+                            'name': r.recipeTitle ?? r.subject,
+                          },
+                        ),
+                      ),
+                    );
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: const Text(
+                    'ดูสูตรที่เกี่ยวข้องกับคอมเมนต์',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _primary,
+                    side: const BorderSide(color: _primary),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             const Text(
               'ข้อความตอบกลับผู้แจ้ง (ไม่บังคับ)',
@@ -499,13 +781,13 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
   }
 
   Widget _box(Widget child) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _border),
-        ),
-        child: child,
-      );
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: _border),
+    ),
+    child: child,
+  );
 }

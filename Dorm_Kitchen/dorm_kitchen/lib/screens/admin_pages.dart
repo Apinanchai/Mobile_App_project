@@ -3,6 +3,10 @@ import 'admin_store.dart';
 import 'recipe_content.dart';
 import 'user_avatar.dart';
 import '../services/api.dart';
+import 'admin_dashboard_screen.dart';
+import 'admin_reports_screen.dart';
+import 'report_store.dart';
+import 'recipe_social_actions.dart';
 
 // สี/สไตล์ชุดเดียวกับทั้งแอป
 const Color _primary = Color(0xFFC65A2B);
@@ -14,12 +18,12 @@ const Color _beige = Color(0xFFF0EAE1);
 const Color _tint = Color(0xFFFBE9DD);
 
 PreferredSizeWidget _appBar(String title) => AppBar(
-      backgroundColor: _background,
-      title: Text(
-        title,
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-      ),
-    );
+  backgroundColor: _background,
+  title: Text(
+    title,
+    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+  ),
+);
 
 Widget _roleBadge(String role) {
   final isAdmin = role == 'ADMIN';
@@ -76,7 +80,9 @@ Future<String?> _confirmDelete(BuildContext context, String name) async {
                 errorText: error,
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const Text(
@@ -142,7 +148,10 @@ class _AdminManageRecipesScreenState extends State<AdminManageRecipesScreen> {
   /// GET /api/admin/recipes
   Future<void> _load() async {
     try {
-      await AdminStore.loadRecipes();
+      await Future.wait([AdminStore.loadRecipes(), AdminStore.loadUsers()]);
+      for (final r in AdminStore.allRecipes) {
+        RecipeSocialStore.instance.seed(r);
+      }
       _error = null;
     } catch (e) {
       _error = e is ApiException ? e.message : 'โหลดสูตรไม่สำเร็จ';
@@ -157,7 +166,8 @@ class _AdminManageRecipesScreenState extends State<AdminManageRecipesScreen> {
     try {
       await AdminStore.deleteRecipe(r, reason: reason);
     } catch (e) {
-      if (mounted) _snack(context, e is ApiException ? e.firstDetail : 'ลบไม่สำเร็จ');
+      if (mounted)
+        _snack(context, e is ApiException ? e.firstDetail : 'ลบไม่สำเร็จ');
       return;
     }
     if (!mounted) return;
@@ -184,9 +194,148 @@ class _AdminManageRecipesScreenState extends State<AdminManageRecipesScreen> {
                 AdminStore.ownerName(r).toLowerCase().contains(q);
           }).toList();
 
+    Widget _buildBottomNavigation(BuildContext context, int currentIndex) {
+      final List<Map<String, dynamic>> items = [
+        {
+          'icon': Icons.home_outlined,
+          'activeIcon': Icons.home,
+          'label': 'Home',
+        },
+        {
+          'icon': Icons.menu_book_outlined,
+          'activeIcon': Icons.menu_book,
+          'label': 'จัดการสูตร',
+        },
+        {
+          'icon': Icons.flag_outlined,
+          'activeIcon': Icons.flag,
+          'label': 'เรื่องที่แจ้ง',
+        },
+      ];
+
+      return Container(
+        height: 60,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: _border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: List.generate(items.length, (index) {
+              final isActive = currentIndex == index;
+              return Expanded(
+                child: InkWell(
+                  onTap: () {
+                    if (currentIndex == index) return;
+
+                    if (index == 0) {
+                      Navigator.pushReplacement(
+                        context,
+                        PageRouteBuilder(
+                          pageBuilder: (_, _, _) =>
+                              const AdminDashboardScreen(),
+                          transitionDuration: Duration.zero,
+                          reverseTransitionDuration: Duration.zero,
+                        ),
+                      );
+                    } else if (index == 1) {
+                      Navigator.pushReplacement(
+                        context,
+                        PageRouteBuilder(
+                          pageBuilder: (_, _, _) =>
+                              const AdminManageRecipesScreen(),
+                          transitionDuration: Duration.zero,
+                          reverseTransitionDuration: Duration.zero,
+                        ),
+                      );
+                    } else if (index == 2) {
+                      ReportStore.markReportsAsSeen(); // เรียกเมื่อเข้าหน้าเรื่องที่แจ้ง เพื่อให้จุด/ตัวเลขหายไป
+                      Navigator.pushReplacement(
+                        context,
+                        PageRouteBuilder(
+                          pageBuilder: (_, _, _) => const AdminReportsScreen(),
+                          transitionDuration: Duration.zero,
+                          reverseTransitionDuration: Duration.zero,
+                        ),
+                      );
+                    }
+                  },
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            (isActive
+                                    ? items[index]['activeIcon']
+                                    : items[index]['icon'])
+                                as IconData,
+                            size: 23,
+                            color: isActive ? _primary : _secondary,
+                          ),
+                          if (index == 2 && ReportStore.unseenOpenCount > 0)
+                            Positioned(
+                              right: -4,
+                              top: -6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 0.5,
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 15,
+                                  minHeight: 15,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _primary,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: Text(
+                                  ReportStore.unseenOpenCount > 99
+                                      ? '99+'
+                                      : '${ReportStore.unseenOpenCount}',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        items[index]['label'] as String,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: isActive ? _primary : _secondary,
+                          fontWeight: isActive
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: _background,
       appBar: _appBar('จัดการสูตรอาหาร'),
+      bottomNavigationBar: _buildBottomNavigation(context, 1),
       body: Column(
         children: [
           Padding(
@@ -223,10 +372,15 @@ class _AdminManageRecipesScreenState extends State<AdminManageRecipesScreen> {
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: _primary))
+                ? const Center(
+                    child: CircularProgressIndicator(color: _primary),
+                  )
                 : _error != null
                 ? Center(
-                    child: Text(_error!, style: const TextStyle(fontSize: 13, color: _secondary)),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(fontSize: 13, color: _secondary),
+                    ),
                   )
                 : items.isEmpty
                 ? const Center(
@@ -235,11 +389,15 @@ class _AdminManageRecipesScreenState extends State<AdminManageRecipesScreen> {
                       style: TextStyle(fontSize: 13, color: _secondary),
                     ),
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) => _row(items[i]),
+                : AnimatedBuilder(
+                    // อัปเดตตัวเลขไลค์/คอมเมนต์เมื่อข้อมูลใน store เปลี่ยน
+                    animation: RecipeSocialStore.instance,
+                    builder: (context, _) => ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) => _row(items[i]),
+                    ),
                   ),
           ),
         ],
@@ -248,74 +406,118 @@ class _AdminManageRecipesScreenState extends State<AdminManageRecipesScreen> {
   }
 
   Widget _row(Map<String, String> r) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _openDetail(r),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: _beige,
-                  borderRadius: BorderRadius.circular(10),
+    final recipeName = r['name'] ?? '-';
+    final key = '${r['id'] ?? recipeName}';
+    final store = RecipeSocialStore.instance;
+    final likes = store.likeCount(key);
+    final commentsCount = store.commentCount(key);
+    final timeText = (r['time'] ?? '').isNotEmpty ? r['time']! : '-';
+    final priceText = (r['price'] ?? '').isNotEmpty ? r['price']! : '-';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: _border, width: 1.3),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(25),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(25),
+          onTap: () => _openDetail(r),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 105,
+                  height: 105,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: _beige,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: RecipeContent.hasImage(r)
+                      ? RecipeContent.image(r)
+                      : const Icon(
+                          Icons.ramen_dining,
+                          size: 40,
+                          color: _primary,
+                        ),
                 ),
-                child: RecipeContent.hasImage(r)
-                    ? RecipeContent.image(r)
-                    : const Icon(Icons.ramen_dining, color: _primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      r['name'] ?? '-',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: _textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '${AdminStore.ownerName(r)} · ${r['addedDate'] ?? '-'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: _secondary,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              recipeName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: _textColor,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        _roleBadge(AdminStore.ownerRole(r)),
-                      ],
-                    ),
-                  ],
+                          IconButton(
+                            tooltip: 'ลบสูตร',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            onPressed: () => _delete(r),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: _primary,
+                              size: 21,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$timeText  ·  $priceText',
+                        style: const TextStyle(fontSize: 14, color: _secondary),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${AdminStore.ownerName(r)} · ${r['addedDate'] ?? '-'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: _secondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _roleBadge(AdminStore.ownerRole(r)),
+                        ],
+                      ),
+                      const Divider(height: 12, color: _border),
+                      RecipeSocialActions( 
+                        key: ValueKey('admin-social-${r['id'] ?? recipeName}'),
+                        recipeName: recipeName,
+                        recipe: r,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'ลบสูตร',
-                onPressed: () => _delete(r),
-                icon: const Icon(Icons.delete_outline, color: _primary),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -331,7 +533,8 @@ class AdminRecipeReviewScreen extends StatefulWidget {
   const AdminRecipeReviewScreen({super.key, required this.recipe});
 
   @override
-  State<AdminRecipeReviewScreen> createState() => _AdminRecipeReviewScreenState();
+  State<AdminRecipeReviewScreen> createState() =>
+      _AdminRecipeReviewScreenState();
 }
 
 class _AdminRecipeReviewScreenState extends State<AdminRecipeReviewScreen> {
@@ -352,7 +555,8 @@ class _AdminRecipeReviewScreenState extends State<AdminRecipeReviewScreen> {
         final full = await AdminApi.recipe(id);
         if (mounted) setState(() => recipe = full);
       } catch (e) {
-        if (mounted) _snack(context, e is ApiException ? e.message : 'โหลดสูตรไม่สำเร็จ');
+        if (mounted)
+          _snack(context, e is ApiException ? e.message : 'โหลดสูตรไม่สำเร็จ');
       }
     }
     if (mounted) setState(() => _loading = false);
@@ -365,7 +569,8 @@ class _AdminRecipeReviewScreenState extends State<AdminRecipeReviewScreen> {
     try {
       await AdminStore.deleteRecipe(recipe, reason: reason);
     } catch (e) {
-      if (context.mounted) _snack(context, e is ApiException ? e.firstDetail : 'ลบไม่สำเร็จ');
+      if (context.mounted)
+        _snack(context, e is ApiException ? e.firstDetail : 'ลบไม่สำเร็จ');
       return;
     }
     if (!context.mounted) return;
@@ -568,42 +773,42 @@ class _AdminRecipeReviewScreenState extends State<AdminRecipeReviewScreen> {
   }
 
   Widget _title(String t) => Text(
-        t,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: _textColor,
-        ),
-      );
+    t,
+    style: const TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.bold,
+      color: _textColor,
+    ),
+  );
 
   Widget _chip(IconData icon, String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: _primary),
-            const SizedBox(width: 5),
-            Text(text, style: const TextStyle(fontSize: 12, color: _textColor)),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: _border),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: _primary),
+        const SizedBox(width: 5),
+        Text(text, style: const TextStyle(fontSize: 12, color: _textColor)),
+      ],
+    ),
+  );
 
   Widget _card(Widget child) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _border),
-        ),
-        child: child,
-      );
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: _border),
+    ),
+    child: child,
+  );
 }
 
 // ───────────────────────── หน้า 29 จัดการผู้ใช้และบทบาท ─────────────────────────
@@ -629,7 +834,8 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
     try {
       await AdminStore.loadUsers();
     } catch (e) {
-      if (mounted) _snack(context, e is ApiException ? e.message : 'โหลดผู้ใช้ไม่สำเร็จ');
+      if (mounted)
+        _snack(context, e is ApiException ? e.message : 'โหลดผู้ใช้ไม่สำเร็จ');
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -647,7 +853,9 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
       builder: (d) => AlertDialog(
         backgroundColor: _background,
         title: const Text('เปลี่ยนบทบาท'),
-        content: Text('เปลี่ยน ${u.name} จาก ${u.role} เป็น $target ใช่หรือไม่?'),
+        content: Text(
+          'เปลี่ยน ${u.name} จาก ${u.role} เป็น $target ใช่หรือไม่?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d, false),
@@ -668,7 +876,11 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
     try {
       await AdminStore.changeRole(u, target); // PATCH /api/admin/users/:id/role
     } catch (e) {
-      if (mounted) _snack(context, e is ApiException ? e.message : 'เปลี่ยนบทบาทไม่สำเร็จ');
+      if (mounted)
+        _snack(
+          context,
+          e is ApiException ? e.message : 'เปลี่ยนบทบาทไม่สำเร็จ',
+        );
       return;
     }
     if (!mounted) return;
@@ -711,27 +923,27 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
   }
 
   Widget _summary(String label, int n) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _border),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: _border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$n',
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: _textColor,
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$n',
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: _textColor,
-              ),
-            ),
-            Text(label, style: const TextStyle(fontSize: 12, color: _secondary)),
-          ],
-        ),
-      );
+        Text(label, style: const TextStyle(fontSize: 12, color: _secondary)),
+      ],
+    ),
+  );
 
   Widget _userTile(AdminUser u) {
     final isSelf = u.isCurrentUser;

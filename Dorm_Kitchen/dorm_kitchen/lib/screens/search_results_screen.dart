@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'recipe_content.dart';
+import 'recipe_social_actions.dart';
 import 'favorite_store.dart';
 import '../services/api.dart';
 import 'saved_favorite_screen.dart';
@@ -52,12 +53,12 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
   /// แปลงสูตรจาก API ให้อยู่ในรูปที่หน้านี้ใช้ (price เป็นตัวเลข ฯลฯ)
   Map<String, dynamic> _forSearch(Map<String, String> r) => {
-        ...r,
-        'price': RecipeMapper.intOf(r, 'price'),
-        'serving': '${r['servings'] ?? 1} ที่',
-        'easy': r['isEasy'] == 'true',
-        'equipmentList': RecipeContent.equipmentList(r),
-      };
+    ...r,
+    'price': RecipeMapper.intOf(r, 'price'),
+    'serving': '${r['servings'] ?? 1} ที่',
+    'easy': r['isEasy'] == 'true',
+    'equipmentList': RecipeContent.equipmentList(r),
+  };
 
   Future<void> _search() async {
     setState(() => _loading = true);
@@ -94,18 +95,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final matchEquipment =
         equipment.isEmpty || equipment.any(recipeEquipment.contains);
 
-    final matchCategory = categories.isEmpty ||
+    final matchCategory =
+        categories.isEmpty ||
         categories.contains('ทั้งหมด') ||
         categories.contains(recipe['category']);
 
     final price = recipe['price'] as int;
-    final matchBudget = budgets.isEmpty ||
+    final matchBudget =
+        budgets.isEmpty ||
         budgets.contains('ทุกงบ') ||
         (budgets.contains('ไม่เกิน ฿40') && price <= 40) ||
         (budgets.contains('ไม่เกิน ฿60') && price <= 60);
 
     final minutes = RecipeMapper.intOf(recipe, 'time');
-    final matchTime = times.isEmpty ||
+    final matchTime =
+        times.isEmpty ||
         times.contains('ทุกช่วงเวลา') ||
         (times.contains('ไม่เกิน 15 นาที') && minutes <= 15);
 
@@ -595,153 +599,197 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     });
   }
 
+  Map<String, String> _toStringMap(Map<String, dynamic> recipe) {
+    return recipe.map((key, value) => MapEntry(key, value?.toString() ?? ''));
+  }
+
   Widget _buildLargeCard(Map<String, dynamic> recipe) {
-    return InkWell(
-      onTap: () => _openRecipe(recipe),
-      borderRadius: BorderRadius.circular(19),
+    final isSaved = FavoriteStore.isSaved(recipe);
+    final recipeName = recipe['name']?.toString() ?? '';
+    final stringRecipe = _toStringMap(recipe);
 
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(8),
-
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: border),
-        ),
-
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-
-          children: [
-            _buildIllustration(large: true, recipe: recipe),
-
-            const SizedBox(height: 8),
-
-            Wrap(
-              spacing: 6,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: border, width: 1.3),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(25),
+        child: InkWell(
+          onTap: () => _openRecipe(recipe),
+          borderRadius: BorderRadius.circular(25),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildTag(recipe['equipment']),
-                _buildTag('ทำง่ายในหอ'),
-              ],
-            ),
-
-            const SizedBox(height: 7),
-
-            Text(
-              recipe['name'],
-
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: textColor,
-              ),
-            ),
-
-            const SizedBox(height: 5),
-
-            Text(
-              '${recipe['time']} · ฿${recipe['price']} · ${recipe['serving']}',
-
-              style: const TextStyle(fontSize: 12, color: secondary),
-            ),
-
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    recipe['author'],
-
-                    style: const TextStyle(fontSize: 12, color: secondary),
+                SizedBox(
+                  height: 220,
+                  width: double.infinity,
+                  child: _buildIllustration(large: true, recipe: recipe),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  recipeName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: textColor,
                   ),
                 ),
-
-                _buildBookmark(recipe),
+                const SizedBox(height: 6),
+                Text(
+                  '${recipe['time']}  ·  ฿${recipe['price']}',
+                  style: const TextStyle(fontSize: 14, color: secondary),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        recipe['author']?.toString() ?? '',
+                        style: const TextStyle(fontSize: 13, color: secondary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      onPressed: () {
+                        FavoriteStore.toggle(recipe).catchError((_) {
+                          if (mounted) setState(() {});
+                        });
+                        setState(() {});
+                      },
+                      icon: Icon(
+                        isSaved ? Icons.bookmark : Icons.bookmark_border,
+                        color: isSaved ? primary : secondary,
+                        size: 21,
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 12, color: border),
+                RecipeSocialActions(
+                  key: ValueKey(
+                    'search-large-social-${recipe['id'] ?? recipeName}',
+                  ),
+                  recipeName: recipeName,
+                  recipe: stringRecipe,
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildSmallCard(Map<String, dynamic> recipe) {
-    return InkWell(
-      onTap: () => _openRecipe(recipe),
-      borderRadius: BorderRadius.circular(19),
+    final isSaved = FavoriteStore.isSaved(recipe);
+    final recipeName = recipe['name']?.toString() ?? '';
+    final stringRecipe = _toStringMap(recipe);
 
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(8),
-
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: border),
-        ),
-
-        child: Row(
-          children: [
-            // Food illustration
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                width: 75,
-                height: 75,
-                child: _buildIllustration(large: false, recipe: recipe),
-              ),
-            ),
-
-            const SizedBox(width: 10),
-
-            // Recipe information
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    recipe['name'],
-
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  Text(
-                    '${recipe['time']} · ฿${recipe['price']} · ${recipe['equipment']}',
-
-                    style: const TextStyle(fontSize: 10, color: secondary),
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  Row(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: border, width: 1.3),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(25),
+        child: InkWell(
+          onTap: () => _openRecipe(recipe),
+          borderRadius: BorderRadius.circular(25),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 105,
+                  height: 105,
+                  child: _buildIllustration(large: false, recipe: recipe),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          recipe['author'],
-
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: secondary,
-                          ),
+                      Text(
+                        recipeName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
                         ),
                       ),
-
-                      _buildBookmark(recipe),
+                      const SizedBox(height: 7),
+                      Text(
+                        '${recipe['time']}  ·  ฿${recipe['price']}',
+                        style: const TextStyle(fontSize: 14, color: secondary),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              recipe['author']?.toString() ?? '',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: secondary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            onPressed: () {
+                              FavoriteStore.toggle(recipe).catchError((_) {
+                                if (mounted) setState(() {});
+                              });
+                              setState(() {});
+                            },
+                            icon: Icon(
+                              isSaved ? Icons.bookmark : Icons.bookmark_border,
+                              color: isSaved ? primary : secondary,
+                              size: 21,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 12, color: border),
+                      RecipeSocialActions(
+                        key: ValueKey(
+                          'search-small-social-${recipe['id'] ?? recipeName}',
+                        ),
+                        recipeName: recipeName,
+                        recipe: stringRecipe,
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -749,10 +797,26 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
   Widget _buildBottomNavigation() {
     final List<Map<String, dynamic>> items = [
-      {'icon': Icons.home_outlined, 'activeIcon': Icons.home, 'label': 'หน้าหลัก'},
-      {'icon': Icons.bookmark_border, 'activeIcon': Icons.bookmark, 'label': 'บันทึก'},
-      {'icon': Icons.add_circle_outline, 'activeIcon': Icons.add_circle, 'label': 'เพิ่มสูตร'},
-      {'icon': Icons.person_outline, 'activeIcon': Icons.person, 'label': 'โปรไฟล์'},
+      {
+        'icon': Icons.home_outlined,
+        'activeIcon': Icons.home,
+        'label': 'หน้าหลัก',
+      },
+      {
+        'icon': Icons.bookmark_border,
+        'activeIcon': Icons.bookmark,
+        'label': 'บันทึก',
+      },
+      {
+        'icon': Icons.add_circle_outline,
+        'activeIcon': Icons.add_circle,
+        'label': 'เพิ่มสูตร',
+      },
+      {
+        'icon': Icons.person_outline,
+        'activeIcon': Icons.person,
+        'label': 'โปรไฟล์',
+      },
     ];
 
     return Container(
@@ -774,7 +838,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                     Navigator.pushReplacement(
                       context,
                       PageRouteBuilder(
-                        pageBuilder: (context, a1, a2) => const FavoritesScreen(),
+                        pageBuilder: (context, a1, a2) =>
+                            const FavoritesScreen(),
                         transitionDuration: Duration.zero,
                         reverseTransitionDuration: Duration.zero,
                       ),
@@ -790,7 +855,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                     Navigator.pushReplacement(
                       context,
                       PageRouteBuilder(
-                        pageBuilder: (context, a1, a2) => const UserProfileScreen(),
+                        pageBuilder: (context, a1, a2) =>
+                            const UserProfileScreen(),
                         transitionDuration: Duration.zero,
                         reverseTransitionDuration: Duration.zero,
                       ),
@@ -823,7 +889,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       ),
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -1027,8 +1092,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                                   icon: Icon(
                                     sortAscending
                                         ? Icons
-                                              .arrow_upward // น้อยไปมาก
-                                        : Icons.arrow_downward, // มากไปน้อย
+                                              .arrow_downward // มากไปน้อย
+                                        : Icons.arrow_upward, // น้อยไปมาก
                                     color: primary,
                                     size: 23,
                                   ),
@@ -1044,15 +1109,24 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         if (_loading)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 40),
-                            child: Center(child: CircularProgressIndicator(color: primary)),
+                            child: Center(
+                              child: CircularProgressIndicator(color: primary),
+                            ),
                           )
                         else if (_error != null)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 40),
                             child: Column(
                               children: [
-                                Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: secondary)),
-                                TextButton(onPressed: _search, child: const Text('ลองใหม่')),
+                                Text(
+                                  _error!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: secondary),
+                                ),
+                                TextButton(
+                                  onPressed: _search,
+                                  child: const Text('ลองใหม่'),
+                                ),
                               ],
                             ),
                           )
