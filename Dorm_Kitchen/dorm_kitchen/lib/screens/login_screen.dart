@@ -75,9 +75,11 @@ class _LoginScreenState extends State<LoginScreen> {
       _showLoginError = false;
     });
 
+    // ใส่ชื่อ route ให้ URL บนเว็บเปลี่ยนเป็น /home หรือ /admin (ไม่ค้างเป็น /login)
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
+        settings: RouteSettings(name: user.isAdmin ? '/admin' : '/home'),
         builder: (context) =>
             user.isAdmin ? const AdminDashboardScreen() : const HomeFeedScreen(),
       ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
+import 'screens/home_feed_screen.dart';
+import 'screens/admin_dashboard_screen.dart';
 import 'screens/favorite_store.dart';
 import 'screens/recipe_social_actions.dart';
 import 'screens/notification_store.dart';
@@ -68,6 +70,11 @@ class DormKitchenApp extends StatelessWidget {
         '/login': (context) => const LoginScreen(),
 
         '/register': (context) => const RegisterScreen(),
+
+        // ให้กด refresh บนเว็บที่ /home หรือ /admin แล้วเปิดหน้าเดิมได้
+        // (ถ้ายังไม่ได้ login หรือ token หมดอายุ backend ตอบ 401 → กลับหน้า /login เอง)
+        '/home': (context) => const HomeFeedScreen(),
+        '/admin': (context) => const AdminDashboardScreen(),
       },
     );
   }

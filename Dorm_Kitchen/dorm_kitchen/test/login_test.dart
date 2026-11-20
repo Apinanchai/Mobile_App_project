@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dorm_kitchen/screens/admin_dashboard_screen.dart';
+import 'package:dorm_kitchen/screens/home_feed_screen.dart';
 import 'package:dorm_kitchen/screens/login_screen.dart';
 import 'package:dorm_kitchen/services/api.dart';
 
@@ -110,6 +112,8 @@ void main() {
     expect(Session.isLoggedIn, isTrue);
     expect(find.text('สวัสดี Chanan 👋'), findsOneWidget);
     expect(find.text('ข้าวไข่ข้นไมโครเวฟ'), findsOneWidget);
+    // URL บนเว็บต้องเปลี่ยนเป็น /home (ไม่ค้างที่ /login)
+    expect(ModalRoute.of(tester.element(find.byType(HomeFeedScreen)))!.settings.name, '/home');
   });
 
   testWidgets('Admin login สำเร็จ → เข้าหน้า Admin Dashboard (ไม่ใช่หน้า Home)', (tester) async {
@@ -140,5 +144,6 @@ void main() {
     expect(find.text('สวัสดี, Admin'), findsOneWidget);
     expect(find.text('ADMIN'), findsWidgets);
     expect(find.textContaining('สวัสดี Admin'), findsNothing); // ไม่ได้ไปหน้า Home ของผู้ใช้
+    expect(ModalRoute.of(tester.element(find.byType(AdminDashboardScreen)))!.settings.name, '/admin');
   });
 }

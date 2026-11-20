@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dorm_kitchen/screens/home_feed_screen.dart';
 import 'package:dorm_kitchen/screens/register_screen.dart';
 import 'package:dorm_kitchen/services/api.dart';
 
@@ -115,6 +116,9 @@ void main() {
     expect(Session.isLoggedIn, isTrue);
     expect(find.text('สวัสดี Ploy 👋'), findsOneWidget);
     expect(find.text('ข้าวไข่ข้นไมโครเวฟ'), findsOneWidget);
+    // ชื่อ route ต้องเป็น /home (บนเว็บ URL จะเปลี่ยนตาม ไม่ค้างที่ /register)
+    final route = ModalRoute.of(tester.element(find.byType(HomeFeedScreen)))!;
+    expect(route.settings.name, '/home');
   });
 
   testWidgets('อีเมลซ้ำ (backend ตอบ 409) → ขึ้นข้อความจาก backend และยังอยู่หน้าเดิม', (tester) async {

@@ -113,8 +113,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (!mounted) return;
 
+    // ใส่ชื่อ route ให้ URL บนเว็บเปลี่ยนเป็น /home (ถ้าไม่ใส่ จะค้างเป็น /register)
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const HomeFeedScreen()),
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/home'),
+        builder: (context) => const HomeFeedScreen(),
+      ),
       (route) => false,
     );
   }
