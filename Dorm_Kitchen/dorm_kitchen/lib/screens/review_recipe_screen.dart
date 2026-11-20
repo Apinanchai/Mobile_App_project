@@ -697,7 +697,10 @@ class ReviewRecipeScreen extends StatelessWidget {
     navigator.pop(); // ปิดหน้าต่างรอ
     // กลับไปหน้าหลัก (จะโหลดรายการใหม่ เห็นสูตรนี้อยู่บนสุด)
     navigator.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const HomeFeedScreen()),
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/home'),
+        builder: (context) => const HomeFeedScreen(),
+      ),
       (route) => false,
     );
     messenger.showSnackBar(SnackBar(

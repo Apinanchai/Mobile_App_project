@@ -78,6 +78,8 @@ class _LoginScreenState extends State<LoginScreen> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
+        // ตั้งชื่อ route ให้ URL บนเว็บเปลี่ยนตามหน้า (ไม่ค้างที่ /login)
+        settings: RouteSettings(name: user.isAdmin ? '/admin' : '/home'),
         builder: (context) =>
             user.isAdmin ? const AdminDashboardScreen() : const HomeFeedScreen(),
       ),

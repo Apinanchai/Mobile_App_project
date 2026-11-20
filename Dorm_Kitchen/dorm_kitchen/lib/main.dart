@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
+import 'screens/home_feed_screen.dart';
+import 'screens/admin_dashboard_screen.dart';
+import 'screens/saved_favorite_screen.dart';
+import 'screens/add_recipe_screen.dart';
+import 'screens/user_profile_screen.dart';
 import 'screens/favorite_store.dart';
 import 'screens/recipe_social_actions.dart';
 import 'screens/notification_store.dart';
@@ -68,10 +73,20 @@ class DormKitchenApp extends StatelessWidget {
         '/login': (context) => const LoginScreen(),
 
         '/register': (context) => const RegisterScreen(),
+
+        // หน้าที่ต้อง login ก่อน — ถ้ากด refresh บนเว็บ (ข้อมูล login หายไป) ให้กลับไปหน้า Login
+        '/home': (context) => _requireLogin(const HomeFeedScreen()),
+        '/favorites': (context) => _requireLogin(const FavoritesScreen()),
+        '/add-recipe': (context) => _requireLogin(const AddRecipeScreen()),
+        '/profile': (context) => _requireLogin(const UserProfileScreen()),
+        '/admin': (context) => Session.isAdmin ? const AdminDashboardScreen() : const LoginScreen(),
       },
     );
   }
 }
+
+/// ยังไม่ได้ login → แสดงหน้า Login แทน
+Widget _requireLogin(Widget page) => Session.isLoggedIn ? page : const LoginScreen();
 
 class TemporaryScreen extends StatelessWidget {
   final String title;

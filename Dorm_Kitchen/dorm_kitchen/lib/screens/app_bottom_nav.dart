@@ -20,6 +20,9 @@ class AppBottomNav extends StatelessWidget {
     {'icon': Icons.person_outline, 'active': Icons.person, 'label': 'โปรไฟล์'},
   ];
 
+  /// ชื่อ route ของแต่ละแท็บ (ใช้เป็น URL บนเว็บ)
+  static const List<String> _routeNames = ['/home', '/favorites', '/add-recipe', '/profile'];
+
   Widget _pageFor(int index) {
     switch (index) {
       case 0:
@@ -40,6 +43,7 @@ class AppBottomNav extends StatelessWidget {
     // ล้างหน้าเก่าทั้งหมดแล้วไปหน้าปลายทางทันที (แบบสลับแท็บ ไม่มีแอนิเมชัน)
     Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder(
+        settings: RouteSettings(name: _routeNames[index]),
         pageBuilder: (_, __, ___) => _pageFor(index),
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
