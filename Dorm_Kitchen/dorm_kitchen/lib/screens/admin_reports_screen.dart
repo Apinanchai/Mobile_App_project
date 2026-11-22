@@ -15,6 +15,14 @@ const Color _tint = Color(0xFFFBE9DD);
 const Color _green = Color(0xFF2E7D32);
 const Color _greenBg = Color(0xFFE3F1E4);
 
+/// ชื่อประเภทของสิ่งที่ถูกรายงาน (สูตรอาหาร / ความคิดเห็น / ผู้ใช้ / ปัญหาของแอป)
+String _targetLabel(ReportItem r) => switch (r.targetType) {
+  'recipe' => 'สูตรอาหาร',
+  'comment' => 'ความคิดเห็น',
+  'user' => 'ผู้ใช้',
+  _ => 'ปัญหาการใช้งานแอป',
+};
+
 IconData _iconOf(String category) {
   switch (category) {
     case 'recipe':
@@ -338,9 +346,9 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // รายงานอะไร · เรื่องอะไร
                     Text(
-                      ReportStore.labelOf(r.category) +
-                          (r.subject.isNotEmpty ? ' · ${r.subject}' : ''),
+                      '${_targetLabel(r)} · ${ReportStore.labelOf(r.category)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -358,7 +366,10 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'โดย ${r.reporterName} · ${r.date}',
+                      // ใครรายงาน · ของใคร
+                      'รายงานโดย ${r.reporterName}'
+                      '${r.targetOwnerName != null ? ' · ของ ${r.targetOwnerName}' : ''}'
+                      ' · ${r.date}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: _secondary),
@@ -602,11 +613,11 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
           children: [
             Row(
               children: [
-                Icon(_iconOf(r.category), color: _primary, size: 22),
+                Icon(_iconOf(r.targetType == 'app' ? r.category : r.targetType), color: _primary, size: 22),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    ReportStore.labelOf(r.category),
+                    'รายงาน${_targetLabel(r)}',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -617,26 +628,38 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                 _statusBadge(r.resolved),
               ],
             ),
-            if (r.subject.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                'เกี่ยวกับ: ${r.subject}',
-                style: const TextStyle(fontSize: 13, color: _secondary),
-              ),
-            ],
             const SizedBox(height: 14),
+            // แยก 4 ส่วน: ใครรายงาน / รายงานอะไร / ของใคร / เรื่องอะไร
             _box(
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'ผู้แจ้ง: ${r.reporterName} (${r.reporterEmail})',
-                    style: const TextStyle(fontSize: 12, color: _secondary),
+                  _field(
+                    Icons.person_outline,
+                    'ผู้รายงาน',
+                    '${r.reporterName}${r.reporterEmail.isNotEmpty ? ' (${r.reporterEmail})' : ''}\n${r.date}',
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'วันที่: ${r.date}',
-                    style: const TextStyle(fontSize: 12, color: _secondary),
+                  const Divider(height: 22, color: _border),
+                  _field(
+                    Icons.flag_outlined,
+                    'รายงานอะไร',
+                    _targetLabel(r) +
+                        (r.targetSnapshot.isNotEmpty ? '\n"${r.targetSnapshot}"' : '') +
+                        (r.targetDeleted ? '\n(ถูกลบออกจากระบบแล้ว)' : ''),
+                  ),
+                  if (r.targetType != 'app') ...[
+                    const Divider(height: 22, color: _border),
+                    _field(
+                      Icons.badge_outlined,
+                      r.targetType == 'user' ? 'ผู้ใช้ที่ถูกรายงาน' : 'เจ้าของ',
+                      r.targetOwnerName ?? '- (บัญชีถูกลบแล้ว)',
+                    ),
+                  ],
+                  const Divider(height: 22, color: _border),
+                  _field(
+                    Icons.report_gmailerrorred_outlined,
+                    'เหตุผลที่รายงาน',
+                    ReportStore.labelOf(r.category),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -679,7 +702,7 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                   ),
                 ),
               ),
-            ] else if (r.category == 'recipe' && r.subject.isNotEmpty) ...[
+            ] else if (r.targetType == 'recipe') ...[
               const SizedBox(height: 10),
               const Text(
                 'สูตรนี้ถูกลบออกจากระบบแล้ว',
@@ -716,7 +739,7 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
                   style: const TextStyle(fontSize: 12, color: _secondary),
                 ),
               ],
-            ] else if (r.category == 'comment' || _commentDeleted) ...[
+            ] else if (r.targetType == 'comment' || _commentDeleted) ...[
               const SizedBox(height: 10),
               const Text(
                 'ความคิดเห็นนี้ถูกลบออกจากระบบแล้ว',
@@ -793,6 +816,28 @@ class _AdminReportDetailScreenState extends State<AdminReportDetailScreen> {
       ),
     );
   }
+
+  /// หัวข้อเล็ก + ค่า ในกล่องรายละเอียดรายงาน
+  Widget _field(IconData icon, String label, String value) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 18, color: _secondary),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12, color: _secondary)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 14, color: _textColor, fontWeight: FontWeight.w600, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _box(Widget child) => Container(
     width: double.infinity,

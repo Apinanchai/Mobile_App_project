@@ -692,7 +692,7 @@ class _RecipeSocialActionsState extends State<RecipeSocialActions> {
       MaterialPageRoute(
         builder: (_) => ReportProblemScreen(
           initialCategory: 'comment',
-          subject: '${comment.authorName}: "${comment.text}"',
+          subject: 'ความคิดเห็นของ ${comment.authorName}: "${comment.text}"',
           commentId: int.tryParse(comment.id),
           reportedUserId: comment.authorId,
         ),

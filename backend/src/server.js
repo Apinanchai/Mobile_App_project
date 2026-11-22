@@ -14,6 +14,7 @@ const REQUIRED_COLUMNS = [
   ['comments', 'body'],
   ['notifications', 'is_read'],
   ['reports', 'status'],
+  ['reports', 'target_owner_id'],
 ];
 
 async function checkSchema() {

@@ -202,7 +202,6 @@ class ReportApi {
   static Future<Json> create({
     required String category,
     required String detail,
-    String? subject,
     int? recipeId,
     int? commentId,
     int? reportedUserId,
@@ -210,7 +209,6 @@ class ReportApi {
     final res = await ApiClient.post('/reports', body: {
       'category': category,
       'detail': detail,
-      if (subject != null && subject.isNotEmpty) 'subject': subject,
       if (recipeId != null) 'recipeId': recipeId,
       if (commentId != null) 'commentId': commentId,
       if (reportedUserId != null) 'reportedUserId': reportedUserId,

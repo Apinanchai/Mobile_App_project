@@ -13,10 +13,22 @@ class ReportCategory {
 class ReportItem {
   final String id;
   final String category; // key ของ ReportCategory
-  final String subject; // ชื่อสูตร / ชื่อผู้ใช้ / หัวข้อ ที่เกี่ยวข้อง (ถ้ามี)
+  final String subject; // = targetSnapshot (คงไว้ให้โค้ดเดิมใช้ได้)
   final String detail;
+
+  // แยก 4 ส่วนตามที่ backend เก็บ
+  // 1) ใครรายงาน
   final String reporterName;
   final String reporterEmail;
+  // 2) รายงานอะไร: recipe / comment / user / app
+  final String targetType;
+  final String targetTypeLabel;
+  final String targetSnapshot; // ชื่อสูตร / ข้อความคอมเมนต์ / ชื่อผู้ใช้ ตอนที่รายงาน
+  final bool targetDeleted; // ต้นฉบับถูกลบแล้ว
+  // 3) ของใคร
+  final String? targetOwnerName;
+  // 4) รายงานเรื่องอะไร = category (+ categoryLabel) และ detail
+  final String categoryLabel;
   final String date;
   bool resolved;
   String adminReply; // ข้อความตอบกลับจาก Admin
@@ -44,6 +56,12 @@ class ReportItem {
     required this.reporterName,
     required this.reporterEmail,
     required this.date,
+    this.targetType = 'app',
+    this.targetTypeLabel = '',
+    this.targetSnapshot = '',
+    this.targetDeleted = false,
+    this.targetOwnerName,
+    this.categoryLabel = '',
     this.resolved = false,
     this.adminReply = '',
     this.recipeId,
@@ -65,7 +83,15 @@ class ReportItem {
     final comment = j['comment'] as Map?;
     final user = j['reportedUser'] as Map?;
     final commentAuthor = comment?['author'] as Map?;
+    final target = (j['target'] as Map?) ?? const {};
+    final owner = target['owner'] as Map?;
     return ReportItem(
+      targetType: '${target['type'] ?? 'app'}',
+      targetTypeLabel: '${target['typeLabel'] ?? ''}',
+      targetSnapshot: '${target['snapshot'] ?? ''}',
+      targetDeleted: target['deleted'] == true,
+      targetOwnerName: owner == null ? null : '${owner['displayName'] ?? owner['username']}',
+      categoryLabel: '${j['categoryLabel'] ?? ReportStore.labelOf('${j['category']}')}',
       id: '${j['id']}',
       category: '${j['category']}',
       subject: '${j['subject'] ?? ''}',
@@ -119,17 +145,15 @@ class ReportStore {
   /// ผู้ใช้ส่งรายงาน (POST /api/reports)
   static Future<ReportItem> submit({
     required String category,
-    String subject = '',
     required String detail,
     int? recipeId,
     int? commentId,
     int? reportedUserId,
   }) async {
-    final s = subject.trim();
+    // ไม่ต้องส่งชื่อ/ข้อความของสิ่งที่รายงาน — backend หาเองจาก id
+    // (เก็บแยกเป็น ใครรายงาน / รายงานอะไร / ของใคร / เรื่องอะไร)
     final json = await ReportApi.create(
       category: category,
-      // backend รับหัวข้อไม่เกิน 120 ตัว
-      subject: s.length > 120 ? '${s.substring(0, 117)}...' : s,
       detail: detail.trim(),
       recipeId: recipeId,
       commentId: commentId,

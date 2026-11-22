@@ -146,3 +146,55 @@ describe('reported comment details (admin)', () => {
     expect(after.body.data.comment).toBeNull();
   });
 });
+
+describe('reports are stored in 4 clear parts: who / what / whose / why', () => {
+  const row = async (id) => {
+    const [[r]] = await pool.query(
+      `SELECT reporter_id, target_type, recipe_id, comment_id, target_snapshot, target_owner_id, reason, detail
+         FROM reports WHERE id = ?`, [id]);
+    return r;
+  };
+
+  test('comment report: who reported, which comment (with a copy of its text), whose comment, why', async () => {
+    // chanan (2) reports comment 5 "ใส่ชีสเพิ่มได้ไหมครับ" written by not (4), reason = user behaviour
+    const sent = await api().post('/api/reports').set(auth(chanan))
+      .send({ category: 'user', detail: 'ก่อกวนในคอมเมนต์', commentId: 5, reportedUserId: 4, subject: 'Not: "ข้อความปนกัน"' });
+    expect(sent.status).toBe(201);
+    expect(await row(sent.body.data.id)).toEqual({
+      reporter_id: 2, target_type: 'comment', recipe_id: 2, comment_id: 5,
+      target_snapshot: 'ใส่ชีสเพิ่มได้ไหมครับ', target_owner_id: 4,
+      reason: 'user', detail: 'ก่อกวนในคอมเมนต์',
+    });
+    expect(sent.body.data).toMatchObject({
+      reporter: { id: 2, username: 'chanan' },
+      target: { type: 'comment', typeLabel: 'ความคิดเห็น', snapshot: 'ใส่ชีสเพิ่มได้ไหมครับ', owner: { id: 4, username: 'not' }, deleted: false },
+      category: 'user', categoryLabel: 'ผู้ใช้งานมีพฤติกรรมไม่เหมาะสม',
+    });
+  });
+
+  test('recipe report: the owner is the recipe author (backend looks it up, not the app)', async () => {
+    const sent = await api().post('/api/reports').set(auth(chanan))
+      .send({ category: 'recipe', detail: 'รูปไม่ตรงกับเมนู', recipeId: 6, subject: 'ชื่อที่แอปพิมพ์มาเอง' });
+    expect(await row(sent.body.data.id)).toMatchObject({
+      target_type: 'recipe', recipe_id: 6, target_snapshot: 'เต้าหู้ซีอิ๊วง่าย ๆ', target_owner_id: 3, reason: 'recipe',
+    });
+  });
+
+  test('user report and app problem', async () => {
+    const u = await api().post('/api/reports').set(auth(chanan)).send({ category: 'user', detail: 'ตั้งชื่อไม่สุภาพ', reportedUserId: 7 });
+    expect(await row(u.body.data.id)).toMatchObject({ target_type: 'user', target_owner_id: 7, target_snapshot: 'Pattie' });
+    expect(u.body.data.reportedUser).toMatchObject({ id: 7 });
+    const a = await api().post('/api/reports').set(auth(chanan)).send({ category: 'bug', detail: 'กดปุ่มแล้วแอปค้าง' });
+    expect(await row(a.body.data.id)).toMatchObject({ target_type: 'app', target_owner_id: null, target_snapshot: null, reason: 'bug' });
+  });
+
+  test('the copy of the comment text stays after the comment is deleted', async () => {
+    const sent = await api().post('/api/reports').set(auth(chanan)).send({ category: 'comment', detail: 'สแปมโฆษณา', commentId: 2 });
+    await api().delete('/api/comments/2').set(auth(admin)).send({ reason: 'สแปม' });
+    const res = await api().get(`/api/admin/reports/${sent.body.data.id}`).set(auth(admin));
+    expect(res.body.data.comment).toBeNull();
+    expect(res.body.data.target).toMatchObject({
+      type: 'comment', snapshot: 'ดีใจที่ชอบนะ ลองโรยพริกไทยเพิ่มก็อร่อย', owner: { id: 3 }, deleted: true,
+    });
+  });
+});

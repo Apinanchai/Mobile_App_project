@@ -96,9 +96,10 @@ INSERT INTO comments (id, recipe_id, user_id, parent_id, reply_to_user_id, body,
 INSERT INTO comment_likes (user_id, comment_id) VALUES
   (3, 1), (5, 1), (2, 2), (2, 4);
 
-INSERT INTO reports (reporter_id, category, subject, detail, recipe_id, status, admin_reply, handled_by, resolved_at, created_at) VALUES
-  (5, 'recipe', 'เต้าหู้ซีอิ๊วง่าย ๆ', 'ขั้นตอนไม่ครบ ไม่บอกว่าต้องต้มนานเท่าไหร่', 6, 'open', NULL, NULL, NULL, '2026-11-01 10:00:00'),
-  (6, 'bug', NULL, 'กดบันทึกสูตรโปรดแล้วบางครั้งไม่ขึ้นในหน้าบันทึก', NULL, 'resolved', 'แก้ไขแล้วในเวอร์ชันล่าสุด ขอบคุณที่แจ้งครับ', 1, '2026-11-02 09:00:00', '2026-11-01 20:00:00');
+-- reports: ใครรายงาน | รายงานอะไร (+ สำเนา) | ของใคร | เรื่องอะไร
+INSERT INTO reports (reporter_id, target_type, recipe_id, target_snapshot, target_owner_id, reason, detail, status, admin_reply, handled_by, resolved_at, created_at) VALUES
+  (5, 'recipe', 6,    'เต้าหู้ซีอิ๊วง่าย ๆ', 3,    'recipe', 'ขั้นตอนไม่ครบ ไม่บอกว่าต้องต้มนานเท่าไหร่', 'open', NULL, NULL, NULL, '2026-11-01 10:00:00'),
+  (6, 'app',    NULL, NULL,               NULL, 'bug',    'กดบันทึกสูตรโปรดแล้วบางครั้งไม่ขึ้นในหน้าบันทึก', 'resolved', 'แก้ไขแล้วในเวอร์ชันล่าสุด ขอบคุณที่แจ้งครับ', 1, '2026-11-02 09:00:00', '2026-11-01 20:00:00');
 
 -- Notifications that match the seeded comments / reports above
 INSERT INTO notifications (user_id, type, title, message, actor_id, recipe_id, comment_id, report_id, is_read, created_at) VALUES
