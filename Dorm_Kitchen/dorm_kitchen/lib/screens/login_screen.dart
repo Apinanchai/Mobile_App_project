@@ -4,7 +4,13 @@ import 'home_feed_screen.dart';
 import '../services/api.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// กรอกอีเมลไว้ให้ล่วงหน้า (เช่น หลังสมัครสมาชิก)
+  final String? initialEmail;
+
+  /// ข้อความแจ้งสีเขียวด้านบนฟอร์ม (เช่น "สมัครสมาชิกสำเร็จ ...")
+  final String? notice;
+
+  const LoginScreen({super.key, this.initialEmail, this.notice});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -32,6 +38,12 @@ class _LoginScreenState extends State<LoginScreen> {
   static const Color borderColor = Color(0xFFE5DDD3);
   static const Color errorColor = Color(0xFFC43D2B);
   static const Color errorBackground = Color(0xFFFBEAE6);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEmail != null) _emailController.text = widget.initialEmail!;
+  }
 
   @override
   void dispose() {
@@ -214,6 +226,31 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
 
                 const SizedBox(height: 38),
+
+                // แจ้งเตือนสีเขียว เช่น หลังสมัครสมาชิกสำเร็จ (ซ่อนเมื่อมี error)
+                if (widget.notice != null && !_showLoginError) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE6F4EA),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline, color: Color(0xFF2E7D4F), size: 30),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            widget.notice!,
+                            style: const TextStyle(fontSize: 15, color: textColor),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
 
                 // Login error alert
                 if (_showLoginError) ...[

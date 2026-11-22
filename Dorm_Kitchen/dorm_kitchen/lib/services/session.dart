@@ -69,6 +69,7 @@ class Session {
   }
 
   /// POST /api/auth/register — ไม่ส่ง username ระบบจะสร้างจากอีเมลให้
+  /// สมัครแล้ว**ยังไม่เข้าสู่ระบบ** ผู้ใช้ต้องไป login เองที่หน้า Login
   static Future<AppUser> register({
     required String displayName,
     required String email,
@@ -81,8 +82,8 @@ class Session {
       'password': password,
       'confirmPassword': confirmPassword,
     });
-    _start(res['data'] as Map<String, dynamic>);
-    return user!;
+    final data = res['data'] as Map<String, dynamic>;
+    return AppUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
   /// อัปเดตข้อมูลเราหลังแก้โปรไฟล์ / เปลี่ยนรูป

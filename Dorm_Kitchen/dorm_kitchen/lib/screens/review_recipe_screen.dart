@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'saved_favorite_screen.dart';
 import 'package:flutter/material.dart';
+import 'page_width.dart';
 import 'home_feed_screen.dart';
 import 'user_profile_screen.dart';
 import '../services/api.dart';
@@ -67,7 +68,7 @@ class ReviewRecipeScreen extends StatelessWidget {
       backgroundColor: background,
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: const BoxConstraints(maxWidth: kFormPageMaxWidth),
           child: SafeArea(
             child: Column(
               children: [
