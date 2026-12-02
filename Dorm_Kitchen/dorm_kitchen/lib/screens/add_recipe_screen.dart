@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'page_width.dart';
 import 'add_recipe_step_screen.dart';
 import 'recipe_image_picker.dart';
 import 'home_feed_screen.dart';
@@ -63,7 +64,7 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
       backgroundColor: background,
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: const BoxConstraints(maxWidth: kFormPageMaxWidth),
           child: SafeArea(
             child: Column(
               children: [

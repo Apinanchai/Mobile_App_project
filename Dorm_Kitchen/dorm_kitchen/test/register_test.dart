@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dorm_kitchen/screens/login_screen.dart';
 import 'package:dorm_kitchen/screens/register_screen.dart';
 import 'package:dorm_kitchen/services/api.dart';
 
@@ -89,12 +90,11 @@ void main() {
     expectOnlyError('รหัสผ่านไม่ตรงกัน');
   });
 
-  testWidgets('กรอกถูกทุกช่อง → ส่งไป backend แล้วเข้าหน้า Home', (tester) async {
+  testWidgets('กรอกถูกทุกช่อง → ส่งไป backend แล้วไปหน้า Login (ยังไม่เข้าระบบ)', (tester) async {
     final server = FakeServer({
       'POST /auth/register': {
         'data': {'token': 'fake-token', 'user': userJson(displayName: 'Ploy')},
       },
-      ...homeRoutes([recipeJson()]),
     }, status: {'POST /auth/register': 201})
       ..install();
 
@@ -111,10 +111,19 @@ void main() {
       'password': 'abc12345',
       'confirmPassword': 'abc12345',
     });
-    // เข้าระบบแล้ว และอยู่หน้า Home
-    expect(Session.isLoggedIn, isTrue);
-    expect(find.text('สวัสดี Ploy 👋'), findsOneWidget);
-    expect(find.text('ข้าวไข่ข้นไมโครเวฟ'), findsOneWidget);
+
+    // ไปหน้า Login พร้อมข้อความสีเขียว และกรอกอีเมลไว้ให้แล้ว
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.textContaining('สมัครสมาชิกสำเร็จ'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'ploy@example.com'), findsOneWidget);
+
+    // ยังไม่ได้เข้าระบบ (ต้อง login เอง)
+    expect(Session.isLoggedIn, isFalse);
+    expect(ApiClient.token, isNull);
+
+    // URL บนเว็บต้องเป็น /login (ไม่ค้างที่ /register)
+    final route = ModalRoute.of(tester.element(find.byType(LoginScreen)))!;
+    expect(route.settings.name, '/login');
   });
 
   testWidgets('อีเมลซ้ำ (backend ตอบ 409) → ขึ้นข้อความจาก backend และยังอยู่หน้าเดิม', (tester) async {

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'saved_favorite_screen.dart';
 import 'package:flutter/material.dart';
+import 'page_width.dart';
 import 'home_feed_screen.dart';
 import 'user_profile_screen.dart';
 import '../services/api.dart';
@@ -67,7 +68,7 @@ class ReviewRecipeScreen extends StatelessWidget {
       backgroundColor: background,
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: const BoxConstraints(maxWidth: kFormPageMaxWidth),
           child: SafeArea(
             child: Column(
               children: [
@@ -697,7 +698,10 @@ class ReviewRecipeScreen extends StatelessWidget {
     navigator.pop(); // ปิดหน้าต่างรอ
     // กลับไปหน้าหลัก (จะโหลดรายการใหม่ เห็นสูตรนี้อยู่บนสุด)
     navigator.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const HomeFeedScreen()),
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/home'),
+        builder: (context) => const HomeFeedScreen(),
+      ),
       (route) => false,
     );
     messenger.showSnackBar(SnackBar(

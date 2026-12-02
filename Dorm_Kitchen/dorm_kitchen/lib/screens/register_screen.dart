@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'home_feed_screen.dart';
+import 'login_screen.dart';
 import '../services/api.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -113,9 +113,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (!mounted) return;
 
+    // สมัครเสร็จ → ไปหน้า Login (กรอกอีเมลไว้ให้) ให้ผู้ใช้เข้าสู่ระบบเอง
+    // ตั้งชื่อ route ให้ URL บนเว็บเปลี่ยนเป็น /login (ไม่ค้างที่ /register)
+    final email = _emailController.text.trim().toLowerCase();
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const HomeFeedScreen()),
-      (route) => false,
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/login'),
+        builder: (context) => LoginScreen(
+          initialEmail: email,
+          notice: 'สมัครสมาชิกสำเร็จ กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่ตั้งไว้',
+        ),
+      ),
+      (route) => route.isFirst, // เหลือหน้า Welcome ไว้ข้างหลัง กดย้อนกลับได้
     );
   }
 

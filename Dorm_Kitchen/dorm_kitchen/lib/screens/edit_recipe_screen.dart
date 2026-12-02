@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'page_width.dart';
 import 'app_bottom_nav.dart';
 import 'recipe_image_picker.dart';
 import '../services/lookups.dart';
@@ -335,7 +336,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
       backgroundColor: bgColor,
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: const BoxConstraints(maxWidth: kFormPageMaxWidth),
           child: SafeArea(
             child: Column(
               children: [
