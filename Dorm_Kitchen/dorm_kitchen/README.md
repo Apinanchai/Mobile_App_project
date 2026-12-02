@@ -1,17 +1,14 @@
-# dorm_kitchen
+# Dorm Kitchen – Flutter app
 
-A new Flutter project.
+The mobile app for Dorm Kitchen. See the [main README](../../README.md) for the overview, architecture and how to run the backend.
 
-## Getting Started
+```bash
+flutter pub get
+flutter run      # Android emulator uses http://10.0.2.2:3000/api by default
+flutter test
+```
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Code layout:
+- `lib/screens/` – screens and the small stores that hold screen state
+- `lib/services/` – API client, session (JWT), lookups and data mapping
+- `test/` – widget tests for login, register, home, recipe detail, add recipe, favourites and profile
