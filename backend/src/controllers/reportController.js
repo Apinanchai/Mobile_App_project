@@ -40,32 +40,53 @@ const ReportController = {
 
   /**
    * POST /api/reports — "แจ้งปัญหาถึง Admin"
-   * Body: { category, detail, subject?, recipeId?, commentId?, reportedUserId? }
-   * The linked ids are optional; if given they must exist.
+   * Body: { category, detail, recipeId?, commentId?, reportedUserId? }
+   * The linked ids are optional; if given they must exist. `subject` is still
+   * accepted from older app versions but ignored — the backend stores its own
+   * copy of the reported item (target_snapshot) and its owner (target_owner_id).
    */
   async create(req, res) {
     const data = validateReport(req.body);
 
+    // backend หาเองว่า "รายงานอะไร" และ "ของใคร" จาก id ที่ส่งมา (ไม่เชื่อชื่อ/ข้อความจากแอป)
+    // ลำดับ: ความคิดเห็น > สูตร > ผู้ใช้ > ไม่ผูก (ปัญหาของแอป)
+    const target = { targetType: 'app', recipeId: null, commentId: null, targetSnapshot: null, targetOwnerId: null };
     const missing = {};
     const own = {};
-    if (data.recipeId) {
-      const recipe = await RecipeModel.findOwnership(data.recipeId);
-      if (!recipe) missing.recipeId = 'ไม่พบสูตรอาหารนี้';
-      else if (recipe.author_id === req.user.id) own.recipeId = 'ไม่สามารถรายงานสูตรของตัวเองได้';
-    }
     if (data.commentId) {
       const comment = await CommentModel.findOwnership(data.commentId);
       if (!comment) missing.commentId = 'ไม่พบความคิดเห็นนี้';
       else if (comment.user_id === req.user.id) own.commentId = 'ไม่สามารถรายงานความคิดเห็นของตัวเองได้';
+      else Object.assign(target, {
+        targetType: 'comment', commentId: comment.id, recipeId: comment.recipe_id,
+        targetSnapshot: comment.body, targetOwnerId: comment.user_id,
+      });
+    }
+    if (data.recipeId && !data.commentId) {
+      const recipe = await RecipeModel.findOwnership(data.recipeId);
+      if (!recipe) missing.recipeId = 'ไม่พบสูตรอาหารนี้';
+      else if (recipe.author_id === req.user.id) own.recipeId = 'ไม่สามารถรายงานสูตรของตัวเองได้';
+      else Object.assign(target, {
+        targetType: 'recipe', recipeId: recipe.id, targetSnapshot: recipe.title, targetOwnerId: recipe.author_id,
+      });
     }
     if (data.reportedUserId) {
-      if (!(await UserModel.findById(data.reportedUserId))) missing.reportedUserId = 'ไม่พบผู้ใช้นี้';
+      const user = await UserModel.findById(data.reportedUserId);
+      if (!user) missing.reportedUserId = 'ไม่พบผู้ใช้นี้';
       else if (data.reportedUserId === req.user.id) own.reportedUserId = 'ไม่สามารถรายงานตัวเองได้';
+      else if (target.targetType === 'app') {
+        Object.assign(target, { targetType: 'user', targetSnapshot: user.displayName, targetOwnerId: user.id });
+      }
     }
     if (Object.keys(missing).length) throw AppError.badRequest('ไม่พบรายการที่ต้องการแจ้ง', missing);
     if (Object.keys(own).length) throw AppError.badRequest('ไม่สามารถรายงานรายการของตัวเองได้', own);
 
-    const id = await ReportModel.create({ ...data, reporterId: req.user.id });
+    const id = await ReportModel.create({
+      reporterId: req.user.id, // ใครรายงาน
+      ...target, // รายงานอะไร + ของใคร
+      category: data.category, // เรื่องอะไร
+      detail: data.detail,
+    });
     res.status(201).json({ data: await ReportModel.findById(id) });
   },
 
@@ -130,7 +151,8 @@ const ReportController = {
     const updated = await ReportModel.findById(id, { forAdmin: true });
 
     if (updated.status === 'resolved' && updated.reporter) {
-      const about = updated.subject || updated.categoryLabel;
+      const snap = (updated.target && updated.target.snapshot) || updated.subject;
+      const about = snap ? (snap.length > 60 ? `${snap.slice(0, 57)}...` : snap) : updated.categoryLabel;
       await NotificationModel.create({
         userId: updated.reporter.id,
         type: 'report_resolved',

@@ -221,7 +221,7 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | Method | Path | คำอธิบาย |
 |---|---|---|
 | GET | `/api/reports/categories` | 5 หมวด: `recipe` สูตรไม่เหมาะสม · `comment` ความคิดเห็นไม่เหมาะสม · `user` ผู้ใช้ไม่เหมาะสม · `bug` แอปมีปัญหา · `other` |
-| POST | `/api/reports` | `{ category, detail (≥5), subject?, recipeId?, commentId?, reportedUserId? }` → `201 report` · รายงานสูตร/ความคิดเห็น/บัญชี**ของตัวเอง**ไม่ได้ (400) |
+| POST | `/api/reports` | `{ category, detail (≥5), recipeId?, commentId?, reportedUserId? }` → `201 report` · รายงานสูตร/ความคิดเห็น/บัญชี**ของตัวเอง**ไม่ได้ (400) · backend หาเองว่ารายงานอะไรและของใคร (`subject` ที่แอปเก่าส่งมาจะถูกละไว้) |
 | GET | `/api/reports/mine` | เรื่องที่ฉันแจ้ง พร้อม `status` (`open`/`resolved`) และ `adminReply` |
 
 ### Notifications — กระดิ่งแจ้งเตือน 🔒
@@ -270,13 +270,15 @@ Body สร้าง/แก้สูตร (ลำดับใน `ingredients` 
 | GET | `/api/admin/users` | 29 | `?q=&role=user\|admin` · มี `counts`, `recipeCount`, `isCurrentUser` |
 | PATCH | `/api/admin/users/:id/role` | 29 | `{ role: "user" \| "admin" }` · เปลี่ยนบทบาทตัวเองไม่ได้ · ถอด admin คนสุดท้ายไม่ได้ |
 | GET | `/api/admin/reports` | เรื่องที่ผู้ใช้แจ้ง | `?status=open\|resolved&category=` · รอดำเนินการขึ้นก่อน · มี `counts { all, open, resolved, byCategory: { recipe: {all,open,resolved}, comment, user, bug, other } }` และอีเมลผู้แจ้ง |
-| GET | `/api/admin/reports/:id` | รายละเอียดเรื่อง | รวมสูตร / ความคิดเห็น / ผู้ใช้ที่ถูกแจ้ง · `comment` มี `{ id, text, recipeId, recipeTitle, parentId, author }` ใช้เปิดดูความคิดเห็นในสูตร (เป็น `null` ถ้าถูกลบแล้ว) |
+| GET | `/api/admin/reports/:id` | รายละเอียดเรื่อง | แยก 4 ส่วน: `reporter` (ใครรายงาน) · `target { type, typeLabel, snapshot, owner, deleted }` (รายงานอะไร + ของใคร) · `category`/`categoryLabel` + `detail` (เรื่องอะไร) · รวมสูตร / ความคิดเห็น / ผู้ใช้ที่ถูกแจ้ง · `comment` มี `{ id, text, recipeId, recipeTitle, parentId, author }` ใช้เปิดดูความคิดเห็นในสูตร (เป็น `null` ถ้าถูกลบแล้ว) |
 | PATCH | `/api/admin/reports/:id` | ตอบกลับ / Complete | `{ adminReply?, status?: "resolved" }` · เรื่องที่ `resolved` แล้วแก้/เปิดใหม่ไม่ได้ → **409 `REPORT_RESOLVED`** · ตอน resolve ระบบแจ้งเตือนผู้แจ้ง |
 | DELETE | `/api/admin/reports/:id` | ลบรายการ | → 204 |
 | DELETE | `/api/comments/:id` | ลบความคิดเห็นที่ถูกแจ้ง | admin ลบความคิดเห็นของใครก็ได้ |
 
 `/api/admin/overview` มี `reports: { all, open, resolved }` สำหรับการ์ด "เรื่องที่ผู้ใช้แจ้ง" ในหน้าภาพรวม
 ลบสูตรของผู้อื่น**ต้องมีเหตุผล**: ส่ง `note` (ข้อความที่ admin พิมพ์ในช่องกรอกเหตุผล ≤ 255 ตัว) และ/หรือ `reason` ที่เลือก — ถ้าไม่ส่ง `reason` จะถือเป็น `other` และต้องมี `note` · เจ้าของสูตรจะเห็นเหตุผลนี้ในการแจ้งเตือน
+ตาราง `reports` เก็บแยก 4 ส่วน: **ใครรายงาน** `reporter_id` · **รายงานอะไร** `target_type` (`recipe`/`comment`/`user`/`app`) + `recipe_id`/`comment_id` + `target_snapshot` (สำเนาชื่อสูตร/ข้อความคอมเมนต์ ณ ตอนรายงาน) · **ของใคร** `target_owner_id` · **เรื่องอะไร** `reason` + `detail` — ฐานข้อมูลเดิมอัปเดตด้วย `database/migrations/2026-11-22_reports_split_fields.sql` หรือ `npm run db:setup`
+
 `PATCH /api/admin/users/:id/role` และ `DELETE /api/admin/reports/:id` ยังอยู่ แต่ UI ตัดปุ่มออกแล้ว ไม่ต้องเรียก
 
 ## ความปลอดภัยที่ทำไว้

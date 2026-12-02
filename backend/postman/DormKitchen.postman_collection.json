@@ -2017,7 +2017,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category\": \"recipe\",\n  \"subject\": \"ไข่ตุ๋นถ้วยนม\",\n  \"detail\": \"ใช้ไฟ 300 วัตต์แล้วไม่สุกครับ\",\n  \"recipeId\": 5\n}",
+              "raw": "{\n  \"category\": \"recipe\",\n  \"detail\": \"ใช้ไฟ 300 วัตต์แล้วไม่สุกครับ\",\n  \"recipeId\": 5\n}",
               "options": {
                 "raw": {
                   "language": "json"

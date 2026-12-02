@@ -7,6 +7,8 @@ import '../services/api.dart';
 /// - เปิดจากสูตร/คอมเมนต์: ส่ง [initialCategory] และ [subject] มาให้ล่วงหน้า
 class ReportProblemScreen extends StatefulWidget {
   final String initialCategory;
+
+  /// ข้อความที่แสดงบนหน้าจอให้ผู้ใช้เห็นว่ากำลังรายงานอะไร (ไม่ได้ส่งไป backend)
   final String subject;
 
   /// ผูกเรื่องที่แจ้งกับสูตร / ความคิดเห็น / ผู้ใช้ (ให้ Admin กดดูได้)
@@ -92,7 +94,6 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     try {
       await ReportStore.submit(
         category: _category,
-        subject: widget.subject,
         detail: _detail.text,
         recipeId: widget.recipeId,
         commentId: widget.commentId,

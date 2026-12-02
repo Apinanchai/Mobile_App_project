@@ -202,18 +202,30 @@ CREATE TABLE comment_likes (
 
 -- ---------------------------------------------------------------------
 -- Problem reports sent to admins ("แจ้งปัญหาถึง Admin").
--- Links to the reported recipe / comment / user are optional and become
--- NULL if that item is later deleted, so the report history stays.
+-- แยกเก็บเป็น 4 ส่วนให้ชัดเจน:
+--   1) ใครรายงาน        reporter_id
+--   2) รายงานอะไร       target_type + recipe_id / comment_id + target_snapshot
+--   3) ของใคร           target_owner_id (เจ้าของสูตร / คนเขียนคอมเมนต์ / ผู้ใช้ที่ถูกรายงาน)
+--   4) รายงานเรื่องอะไร  reason + detail
+-- backend เป็นคนหา target_type / target_owner_id / target_snapshot เอง (ไม่เชื่อค่าจากแอป)
+-- ถ้าสูตร / คอมเมนต์ / ผู้ใช้ ถูกลบภายหลัง id จะเป็น NULL แต่ target_snapshot ยังอยู่
 -- ---------------------------------------------------------------------
 CREATE TABLE reports (
   id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- 1) ใครรายงาน
   reporter_id       INT UNSIGNED NULL,
-  category          ENUM('recipe','comment','user','bug','other') NOT NULL,
-  subject           VARCHAR(120) NULL,           -- ชื่อสูตร / ชื่อผู้ใช้ / หัวข้อ
-  detail            VARCHAR(1000) NOT NULL,
+  -- 2) รายงานอะไร: recipe = สูตร, comment = ความคิดเห็น, user = ผู้ใช้, app = ปัญหาของแอป (ไม่ผูกกับอะไร)
+  target_type       ENUM('recipe','comment','user','app') NOT NULL DEFAULT 'app',
   recipe_id         INT UNSIGNED NULL,
   comment_id        INT UNSIGNED NULL,
-  reported_user_id  INT UNSIGNED NULL,
+  target_snapshot   VARCHAR(1000) NULL,          -- ชื่อสูตร / ข้อความคอมเมนต์ / ชื่อผู้ใช้ ณ ตอนที่รายงาน
+  -- 3) ของใคร
+  target_owner_id   INT UNSIGNED NULL,
+  -- 4) รายงานเรื่องอะไร (เหตุผล): recipe = สูตรไม่เหมาะสม, comment = ความคิดเห็นไม่เหมาะสม,
+  --    user = ผู้ใช้มีพฤติกรรมไม่เหมาะสม, bug = แอปมีปัญหา, other = อื่น ๆ
+  reason            ENUM('recipe','comment','user','bug','other') NOT NULL,
+  detail            VARCHAR(1000) NOT NULL,      -- รายละเอียดที่ผู้รายงานพิมพ์
+  -- การจัดการของ Admin
   status            ENUM('open','resolved') NOT NULL DEFAULT 'open',
   admin_reply       VARCHAR(500) NULL,
   handled_by        INT UNSIGNED NULL,
@@ -222,11 +234,13 @@ CREATE TABLE reports (
   updated_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY idx_reports_status (status, created_at),
   KEY idx_reports_reporter (reporter_id),
-  CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id)      REFERENCES users(id)    ON DELETE SET NULL,
-  CONSTRAINT fk_reports_recipe   FOREIGN KEY (recipe_id)        REFERENCES recipes(id)  ON DELETE SET NULL,
-  CONSTRAINT fk_reports_comment  FOREIGN KEY (comment_id)       REFERENCES comments(id) ON DELETE SET NULL,
-  CONSTRAINT fk_reports_user     FOREIGN KEY (reported_user_id) REFERENCES users(id)    ON DELETE SET NULL,
-  CONSTRAINT fk_reports_handler  FOREIGN KEY (handled_by)       REFERENCES users(id)    ON DELETE SET NULL
+  KEY idx_reports_target (target_type, status),
+  KEY idx_reports_owner (target_owner_id),
+  CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id)     REFERENCES users(id)    ON DELETE SET NULL,
+  CONSTRAINT fk_reports_recipe   FOREIGN KEY (recipe_id)       REFERENCES recipes(id)  ON DELETE SET NULL,
+  CONSTRAINT fk_reports_comment  FOREIGN KEY (comment_id)      REFERENCES comments(id) ON DELETE SET NULL,
+  CONSTRAINT fk_reports_owner    FOREIGN KEY (target_owner_id) REFERENCES users(id)    ON DELETE SET NULL,
+  CONSTRAINT fk_reports_handler  FOREIGN KEY (handled_by)      REFERENCES users(id)    ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
